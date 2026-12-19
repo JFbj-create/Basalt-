@@ -1,7 +1,4 @@
-[README.md](https://github.com/user-attachments/files/36587438/README.md)
-[README.md](https://github.com/user-attachments/files/36587436/README.md)<p align="center"><img src="host/public/brand/basalt-lockup-light.svg" alt="Basalt" width="280"></p>
-
-# Basalt 0.2.37
+# Basalt 
 
 Basalt 是直接基于 [Strata v0.2.34 客户端源码](https://github.com/Niko1221/Strata/tree/v0.2.34) 修改的 Windows 本地 AI 客户端。保留原版 React 界面、Node App Host、Tauri 桌面外壳及 MIT 许可证。本分支将品牌与默认模型管理改为 Basalt，接入 [Basalt 引擎](https://github.com/jesdga95/basalt)，并增加可选推理引擎。感谢 Strata 与各引擎的原作者和贡献者。
 

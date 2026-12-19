@@ -1,50 +1,74 @@
-[README.md](https://github.com/user-attachments/files/36584824/README.md)
-<p align="center"><img src="host/public/brand/basalt-lockup-light.svg" alt="Basalt" width="280"></p>
+[README.md](https://github.com/user-attachments/files/36587438/README.md)
+[README.md](https://github.com/user-attachments/files/36587436/README.md)<p align="center"><img src="host/public/brand/basalt-lockup-light.svg" alt="Basalt" width="280"></p>
 
-**Basalt 是直接基于 [Strata v0.2.34 客户端源码](https://github.com/Niko1221/Strata/tree/v0.2.34) 修改的 Windows 本地 AI 客户端，推理引擎已替换为 [Basalt](https://github.com/jesdga95/basalt)。** 保留 Strata 的 React 界面、Tauri 桌面外壳及 MIT 许可证，感谢原作者与贡献者。
+# Basalt 0.2.37
 
-客户端提供本地模型对话、推理内容、速度与上下文显示、模型加载、运行监控、API 服务，以及基于 DeepSeek Harness 的工具授权和问题卡片。本地导入会检查 `.basalt` 的 BASALTMF 头、元数据校验值和分卷，也会读取 `.gguf` 的架构、上下文与分片信息。两种格式都可添加到模型库并编辑调优参数。Basalt 引擎使用 `.basalt` 模型包，GGUF 需要先通过引擎上游工具转换，客户端不会自动转换或改写原文件。当前推理适配以 Qwen4 `.basalt` 模型包为主。模型与显卡支持范围以 Basalt 引擎上游说明为准。
+Basalt 是直接基于 [Strata v0.2.34 客户端源码](https://github.com/Niko1221/Strata/tree/v0.2.34) 修改的 Windows 本地 AI 客户端。保留原版 React 界面、Node App Host、Tauri 桌面外壳及 MIT 许可证。本分支将品牌与默认模型管理改为 Basalt，接入 [Basalt 引擎](https://github.com/jesdga95/basalt)，并增加可选推理引擎。感谢 Strata 与各引擎的原作者和贡献者。
 
-[下载 Windows x64 安装包](https://github.com/JFbj-create/Basalt-/releases/latest) · [查看源码来源与修改](SOURCE-NOTES.md) · [反馈问题](https://github.com/JFbj-create/Basalt-/issues)
+## 安装与首次使用
 
-下载 Releases 中的 `Basalt-0.2.36-windows-x64-setup.exe`，双击安装后启动 Basalt。安装包包含桌面外壳、网页界面、Node 与 Harness 运行组件。模型文件和 Basalt 引擎单独管理，首次使用可在设置中检查并安装引擎，然后导入已有的 `.basalt` 模型文件。引擎需要兼容的 NVIDIA Blackwell 显卡、驱动及 CUDA 13 cuBLAS 环境，具体要求见引擎上游文档。
+运行 `Basalt-0.2.37-windows-x64-setup.exe`。安装器、开始菜单与桌面快捷方式均使用 Basalt 名称和图标。首次启动依次选择模型目录、默认引擎、完成设置。这些设置可在以后修改。无需再次下载内置的 llama.cpp CPU 引擎与 Strata CUDA 13 引擎。
 
-**客户端与引擎分别更新。** 设置中的客户端版本来自本仓库 `JFbj-create/Basalt-`，引擎版本来自 `jesdga95/basalt`。发现新版本时沿用 Strata 的更新提示和进度界面，点击更新后在后台下载。客户端校验发布签名，在当前任务结束后静默安装并重启。引擎校验 GitHub 官方发布信息中的 SHA-256，独立安装并检查运行环境，下次加载模型时生效。
+在模型页点击“添加本地模型”，填写文件夹或完整文件路径后扫描。一个文件夹有多个模型时会列出各个主模型，PLE、Engram、MTP、视觉投影器和后续分片单独显示。添加原文件不会改扩展名，也不会移动或转换权重。删除或移动文件后，模型库会标明缺失并禁止再次加载。
 
-下载优先使用第三方 GitHub 加速服务 `gh-proxy.com`，失败后尝试 GitHub 原始地址。第三方服务由独立提供方运营，可用性会变化。客户端更新包保留签名校验，引擎包保留哈希校验。首次准备 Python 环境可能需要额外下载依赖。
+在图片识别开关上方选择模型加载引擎。上下文、视觉投影器、引擎选项按模型保存，重新加载时生效。默认推荐由格式决定，也尊重兼容的默认引擎设置。
 
-已有 Basalt Launcher 用户的数据继续保存到 `%APPDATA%\BasaltLauncher`。本分支沿用其 `strata` 子目录，首次启动可导入旧版配置中的对话和模型。卸载保留对话、设置、模型和引擎数据。程序运行时，API 地址请以软件的 API 服务页为准，默认基础地址为 `http://127.0.0.1:47831/v1`。
+| 模型格式 | 推荐引擎 | 其他选择与要求 |
+| --- | --- | --- |
+| `.gguf` | llama.cpp | 可选择 Strata、Ollama、KoboldCpp，具体模型架构须由对应引擎支持 |
+| `.basalt` | Basalt | 使用 Basalt 原生模型包，显卡和架构支持以引擎上游文档为准 |
+| `.strata` | Strata | 使用 Strata 官方原生模型包，不能通过修改文件后缀转换格式 |
 
-**从源码构建**需要 Windows x64、Node.js 24.12 或更高版本、Rust MSVC 工具链、Visual Studio C++ 构建工具和 WebView2。运行以下命令生成可移动的程序目录。
+内置 llama.cpp b13504 CPU 版可直接运行兼容的 GGUF。需要 GPU 加速时，在“设置 → 关于 → 推理引擎”选择本机完整 CUDA 或 Vulkan 包中的 `llama-server.exe`，再修改 GPU 层数。内置 Strata 0.1.84 为 Windows x64 CUDA 13 版，需要兼容 NVIDIA GPU 与驱动，其主引擎通过原版 Strata Control 启动。模型准备可能创建缓存，资源占用和支持的架构以该引擎为准。
+
+Ollama 和 KoboldCpp 提供独立下载、EXE 配置和更新入口。Ollama 默认连接本机服务，也可由客户端启动独立服务。GGUF 导入 Ollama 会创建一份权重副本，需要额外空间。当前导入链路不支持为 Ollama 单独绑定 mmproj，请关闭图片识别或选择支持此方式的其他引擎。Strata 的辅助权重由它自己的准备流程处理，文件识别并不意味着任意 PLE/MTP 都能与主模型搭配。
+
+## 模型市场
+
+左侧模型入口下方、下载入口上方增加“模型市场”。支持 Hugging Face 的 hf-mirror.com 国内镜像与 ModelScope 国内站点，可搜索、读取站点任务分类、查看仓库模型文件并后台下载。
+
+分类取自站点接口。Hugging Face 支持下载量、收藏、更新时间和推荐排序，翻页使用站点游标。ModelScope 使用站点综合排序。下载优先国内来源，核对站点提供的文件大小与 SHA-256，多分片 GGUF 自动补全同组分片。最多同时两个下载，不覆盖已有文件。下载结束后到模型页添加下载目录中的文件。市场下载进度显示在模型市场下方，也会出现在侧栏“下载”面板中。
+
+当前支持公开的 GGUF、Basalt 和 Strata 文件。需要授权的仓库可能拒绝下载，没有可信摘要的文件不会提供下载按钮。这里同步的是搜索、分类和文件数据，网站本身的完整页面与账号体系不在客户端内复刻。
+
+## 对话、API 与更新
+
+保留本地对话、推理内容、回答速度和上下文显示、监控、API 服务，以及 DeepSeek Harness 的工具授权与问题卡片。通用引擎仅显示可读取的真实运行信息，部分 Basalt 专用监控指标在其他引擎中不可用。
+
+API 地址以软件“API 服务”页为准，默认基础地址为 `http://127.0.0.1:47831/v1`。软件及模型服务运行时该地址才可使用。
+
+客户端检查 [JFbj-create/Basalt-](https://github.com/JFbj-create/Basalt-) 的发布清单，各引擎分别检查对应官方仓库。GitHub 文件下载优先第三方国内加速服务，失败后尝试官方来源。客户端保留更新签名验证，引擎和模型保留 SHA-256 校验。客户端更新等待当前任务完成后静默安装，引擎采用独立目录安装，在下次加载时使用。第三方镜像与上游接口的可用性会变化。
+
+现有资料仍保存在 `%APPDATA%\BasaltLauncher`，本分支沿用内部 `strata` 子目录以兼容旧对话和设置。安装和卸载均保留模型、对话、设置与用户引擎。首次配置向导独立记录完成状态，旧配置也会获得此次三步设置。
+
+## 本版验证范围
+
+已用真实 TinyStories 15M GGUF 完成软件界面导入、内置 llama.cpp CPU 加载、经软件 `/v1/chat/completions` 返回文本、卸载和删除后拒绝加载测试。已验证两个市场的实时搜索、分类与文件列表，并通过 Hugging Face 国内镜像完成约 19 MB、ModelScope 完成约 16 MB 的 GGUF 下载与摘要校验，完成任务在侧栏下载面板可见。
+
+Ollama 与 KoboldCpp 通过接口模拟测试覆盖创建、加载、参数和卸载流程；Strata 完整组件通过发现与命令检查。当前没有对这三个引擎进行真实大模型生成验收，也未完成所有 GGUF 架构与多模态模型测试。该说明不保证任意来源的模型都能加载。
+
+## 从源码构建
+
+需要 Windows x64、Node.js 24.12 或更新版本、Rust MSVC、Visual Studio C++ 构建工具和 WebView2。源码不包含模型、用户数据、签名私钥或第三方大型引擎二进制。
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\build.ps1
+powershell -ExecutionPolicy Bypass -File .\build.ps1 -RuntimeArchive C:\Downloads\Basalt-runtime-windows-x64.zip -Installer
 ```
 
-首次构建会按 `runtime-manifest.json` 获取并校验运行组件。也可以通过 `-RuntimeArchive` 指定已经下载的运行组件 ZIP。生成完整安装包时运行以下命令。
+`runtime-manifest.json` 固定 Node 与 Harness 组件摘要，`engines-manifest.json` 固定内置 Strata、Control 与 llama.cpp 官方附件摘要。构建脚本自动下载并核对引擎。若运行组件尚未上传到仓库 Release，请用 `-RuntimeArchive` 指定随本版提供的运行组件 ZIP；仅下载源码无法从未发布的链接取得该附件。
 
-```powershell
-powershell -ExecutionPolicy Bypass -File .\build.ps1 -Installer
-```
-
-`-Installer` 将完整安装程序及可用的更新签名输出到 `package`。正式发布和自动更新使用该安装程序安装的版本。直接通过 Cargo 构建的目录版用于本地开发测试。
-
-维护者发布更新时需要设置 `TAURI_SIGNING_PRIVATE_KEY` 与 `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`。私钥保存在仓库之外。发布文件包括安装 EXE、对应 `.sig`、`latest.json` 和 SHA-256 校验文件。`latest.json` 中的版本必须与安装包版本一致。未签名的本地构建可供测试，正式自动更新仅接受本项目公钥验证通过的安装包。
-
-安装包及其同名 `.sig` 文件准备好后，可以生成对应的更新清单，再将这些文件上传到相同版本的 GitHub Release。
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\New-ReleaseManifest.ps1 -Installer .\package\Basalt_0.2.36_x64-setup.exe
-```
+构建安装器前须先完成网页构建，打包期间保持 `host/dist` 不变。安装包输出至 `package`。正式自动更新需要设置 `TAURI_SIGNING_PRIVATE_KEY` 与 `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`，私钥应保存在仓库外。
 
 ```powershell
 cd host
 npm ci
 npm run typecheck
-node --test tests/basalt-adapter.test.mjs tests/basalt-migration.test.mjs tests/basalt-updates.test.mjs tests/basalt-model-files.test.mjs
+node --test tests/basalt-adapter.test.mjs tests/basalt-migration.test.mjs tests/basalt-updates.test.mjs tests/basalt-model-files.test.mjs tests/basalt-platform.test.mjs
 npm run build
 ```
 
-当前客户端版本为 0.2.36，上游界面基线为 Strata 0.2.34，引擎版本独立显示。Strata Control 的专用模型下载、自动调优及回滚接口尚未移植。工具调用效果取决于模型能力与实际上下文容量，本分支不保证每个模型都能完成完整工具任务。
+准备安装器与同名 `.sig` 后，使用 `scripts/New-ReleaseManifest.ps1` 生成 `latest.json`，将它们放入同一版本 Release。仓库尚未发布附件时，在线检查更新不会凭空取得本地安装包。
 
-代码遵循 [MIT 许可证](LICENSE)。上游版权声明完整保留。Node、DeepSeek Harness 及依赖项的许可证随运行组件分发，详见 [第三方说明](THIRD-PARTY-NOTICES.md)。
+## 许可与来源
+
+Strata 界面基线为 v0.2.34，客户端版本为 0.2.37，各引擎版本独立显示。来源与修改说明见 [SOURCE-NOTES.md](SOURCE-NOTES.md)，许可证见 [LICENSE](LICENSE)，分发依赖说明见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。原版 Strata 自动调优与回滚接口尚未移植到所有引擎，工具效果取决于模型能力和上下文容量。

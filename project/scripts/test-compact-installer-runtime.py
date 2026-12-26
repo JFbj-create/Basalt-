@@ -83,7 +83,7 @@ report['lifecycle'] = lifecycle_data
 report['passed'] = report['passed'] and lifecycle_result.returncode == 0 and lifecycle_data['passed']
 args.report.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding='utf-8')
 assert report['passed'], 'Packaged shortcut/uninstall regression failed.'
-plan_root = args.output_directory / '发布包计划 0.2.45'
+plan_root = args.output_directory / '发布包计划 0.2.46'
 assert not plan_root.exists()
 entry = subprocess.run([str(args.installer.resolve()), '--plan-json',
                         '--select=python,powerinfer', '/D=' + str(plan_root.resolve())],

@@ -1,6 +1,6 @@
 <p align="center"><img src="host/public/brand/basalt-lockup-light.svg" alt="Basalt" width="280"></p>
 
-# Basalt 0.2.45
+# Basalt 0.2.46
 
 本次修订改善组件选择页面、补齐桌面与开始菜单快捷方式，并修复模型市场翻页后不回到顶部的问题。完整卸载清理聊天、设置和缓存；升级替换保留个人数据。累计更新内容随发布包提供。
 
@@ -8,7 +8,7 @@ Basalt 是直接基于 [Strata v0.2.34 客户端源码](https://github.com/Niko1
 
 ## 安装与首次使用
 
-运行 `Basalt-0.2.45-windows-x64-setup.exe`。安装器、开始菜单与桌面快捷方式均使用 Basalt 名称和图标。首次启动依次选择模型目录、默认引擎、完成设置。这些设置可在以后修改。无需再次下载内置的 llama.cpp CPU 引擎与 Strata CUDA 13 引擎。
+运行 `Basalt-0.2.46-windows-x64-setup.exe`。安装器、开始菜单与桌面快捷方式均使用 Basalt 名称和图标。首次启动依次选择模型目录、默认引擎、完成设置。这些设置可在以后修改。无需再次下载内置的 llama.cpp CPU 引擎与 Strata CUDA 13 引擎。
 
 在模型页点击“添加本地模型”，填写文件夹或完整文件路径后扫描。一个文件夹有多个模型时会列出各个主模型，PLE、Engram、MTP、视觉投影器和后续分片单独显示。添加原文件不会改扩展名，也不会移动或转换权重。删除或移动文件后，模型库会标明缺失并禁止再次加载。
 
@@ -82,6 +82,6 @@ npm run build
 
 ## 许可与来源
 
-Strata 界面基线为 v0.2.34，客户端版本为 0.2.45，各引擎版本独立显示。来源与修改说明见 [SOURCE-NOTES.md](SOURCE-NOTES.md)，许可证见 [LICENSE](LICENSE)，分发依赖说明见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。原版 Strata 自动调优与回滚接口尚未移植到所有引擎，工具效果取决于模型能力和上下文容量。
+Strata 界面基线为 v0.2.34，客户端版本为 0.2.46，各引擎版本独立显示。来源与修改说明见 [SOURCE-NOTES.md](SOURCE-NOTES.md)，许可证见 [LICENSE](LICENSE)，分发依赖说明见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。原版 Strata 自动调优与回滚接口尚未移植到所有引擎，工具效果取决于模型能力和上下文容量。
 
 0.2.42 恢复 Strata 监控、预填充进度与系统传感器，增加浏览器对话入口，统一检查客户端和全部推理引擎更新。模型市场可选择下载位置，按主模型文件名建立子文件夹，支持 SwiftFetch 分段暂停续传、速度与剩余时间、移除任务和选择删除下载文件。

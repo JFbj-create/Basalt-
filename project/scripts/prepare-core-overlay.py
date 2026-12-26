@@ -116,13 +116,21 @@ def overlay(args):
     desktop_asset = asset_zip(resources, 'desktop-release-fix',
                               {'BasaltLauncher.exe': launcher.read_bytes()}, '.')
     manifest['requiredAssets'].append(desktop_asset)
+    # A frozen core must never bring back an older downloader after a client fix.
+    transfer_root = Path(__file__).resolve().parent.parent / 'engines/swiftfetch'
+    transfer_manifest = read(transfer_root / 'BUILD.json')
+    if digest(transfer_root / 'swiftfetch.exe') != transfer_manifest['binarySHA256']:
+        raise SystemExit('Download engine does not match its pinned build manifest.')
+    transfer_asset = asset_zip(resources, 'download-engine-release-fix',
+        {name: (transfer_root / name).read_bytes() for name in ('swiftfetch.exe', 'BUILD.json')}, 'engines/swiftfetch')
+    manifest['requiredAssets'] = [a for a in manifest['requiredAssets'] if a['id'] != transfer_asset['id']] + [transfer_asset]
     value = dict(schema=1, core=expected, coreHostStatus=snapshot_data['hostStatus'],
                  runtimeReceipt=snapshot_data['runtimeReceipt'], finalHostOverlay=repair,
                  corePythonLauncherStatus='The core contains uv launchers; the required overlay replaces both with matching relocatable CPython launchers.',
                  installerRewritesPythonHome=snapshot_data.get('installerRewritesPythonHome'),
                  requiredInstallerFixes=snapshot_data.get('requiredInstallerFixes'),
                  finalHostFiles=final_host, removedCoreHostFiles=removals, pythonLauncherOverlay=python_asset,
-                 releaseVersion=manifest['version'], desktopLauncherOverlay=desktop_asset,
+                 releaseVersion=manifest['version'], desktopLauncherOverlay=desktop_asset, downloadEngineOverlay=transfer_asset,
                  desktopLauncher=dict(file=str(launcher), sha256=digest(launcher)),
                  frontendBuildLog=dict(file=str(Path(args.frontend_build_log)), sha256=digest(Path(args.frontend_build_log))),
                  installOrder=['core', 'remove obsolete core host files', 'required overlays including complete final host', 'selected optional installations'])

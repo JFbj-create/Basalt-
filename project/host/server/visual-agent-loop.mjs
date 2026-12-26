@@ -9,6 +9,7 @@
  */
 
 import { randomUUID } from 'node:crypto';
+import { completionTelemetry } from './basalt-engine-telemetry.mjs';
 import { basename } from 'node:path';
 import {
   VISUAL_BROWSER_TOOLS,
@@ -90,6 +91,9 @@ async function streamOpenAiStep({
   let finishReason = null;
 
   const handlePacket = packet => {
+    const telemetry = completionTelemetry(packet);
+    tokensIn = telemetry.tokensIn ?? tokensIn; tokensOut = telemetry.tokensOut ?? tokensOut;
+    tps = telemetry.tps ?? tps; promptTps = telemetry.promptTps ?? promptTps;
     if (packet.usage) {
       if (typeof packet.usage.prompt_tokens === 'number') tokensIn = packet.usage.prompt_tokens;
       if (typeof packet.usage.completion_tokens === 'number') tokensOut = packet.usage.completion_tokens;

@@ -303,7 +303,7 @@ export function buildEngineArgs(id, model, options, port, config = {}) {
     return args;
   }
   const args = ['--model', model.path, '--host', '127.0.0.1', '--port', String(port), '--alias', model.alias, '--ctx-size', String(context), '--parallel', String(parallel), '--n-gpu-layers', String(layers)];
-  if (id === 'llama.cpp') args.push('--jinja');
+  if (id === 'llama.cpp') args.push('--jinja', '--metrics');
   if (vision && mmproj) args.push('--mmproj', mmproj);
   if (config.threads) args.push('--threads', String(config.threads));
   if (config.batch) args.push('--batch-size', String(config.batch));

@@ -116,11 +116,19 @@ export function createModelMarket({ directory, modelDirectory, fetcher = fetch, 
         const rev = provider === 'huggingface' ? listing.revision : item.revision || 'master';
         const urls = provider === 'huggingface' ? [`https://hf-mirror.com/${repo}/resolve/${rev}/${encodePath(name)}?download=true`, `https://huggingface.co/${repo}/resolve/${rev}/${encodePath(name)}?download=true`] : [`https://modelscope.cn/models/${repo}/resolve/${rev}/${encodePath(name)}`];
         let succeeded = false, last; const failures = [];
-        for (const url of urls) {
+        for (const url of (fetcher === fetch || transfer ? urls.slice(0, 1) : urls)) {
           let fd;
           try {
             if (fetcher === fetch || transfer) {
-              await (transfer || getDownloadEngine()).download({ urls: [url], target: part, resume:true, size: item.bytes, sha256: item.sha256, signal: abort.signal, onProgress: p => { task.engine = 'SwiftFetch'; task.speed = p.speed || 0; task.connections = p.connections; task.downloaded = done + p.downloaded; task.percent = Math.round(task.downloaded / total * 100); task.message = `SwiftFetch · ${p.connections} 并发 · 正在下载 ${name}`; } });
+              await (transfer || getDownloadEngine()).download({ urls, target: part, resume:true, size: item.bytes, sha256: item.sha256, signal: abort.signal, onProgress: p => {
+                task.engine = 'SwiftFetch'; task.phase = p.phase; task.speed = p.speed || 0;
+                task.verifyPercent = p.verifyPercent;
+                task.connections = p.activeConnections ?? p.connections;
+                if (p.total > 0) task.downloaded = done + p.downloaded;
+                task.percent = Math.min(100, Math.round(task.downloaded / total * 100));
+                const stage = { queued: '等待下载空位', connecting: '正在连接并探测文件', retrying: '正在重试连接', waiting: '来源限流，等待恢复', verifying: '正在校验文件', done: '文件校验完成' }[p.phase];
+                task.message = `${p.source ? p.source + ' · ' : ''}${stage || `SwiftFetch · ${task.connections ?? 0} 个活动连接 · 正在下载`} · ${name}`;
+              } });
               await rename(part, target); completed.add(target);owned.get(task.id).add(target); succeeded = true; break;
             }
             const response = await fetcher(url, { signal: AbortSignal.any([abort.signal, AbortSignal.timeout(6 * 3600000)]), headers: { 'user-agent': 'BasaltLauncher-model-market' } });

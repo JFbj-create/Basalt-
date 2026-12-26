@@ -14,17 +14,17 @@ using System.Windows.Forms;
 using System.Security.Principal;
 using Microsoft.Win32;
 
-[assembly:AssemblyVersion("0.2.45.0")]
-[assembly:AssemblyFileVersion("0.2.45.0")]
+[assembly:AssemblyVersion("0.2.46.0")]
+[assembly:AssemblyFileVersion("0.2.46.0")]
 [assembly:AssemblyProduct("Basalt")]
-[assembly:AssemblyTitle("Basalt 0.2.45 Setup")]
+[assembly:AssemblyTitle("Basalt 0.2.46 Setup")]
 
 public static class CompactInstaller {
   const string Magic="BASALT044COMPACT";
   public static readonly JavaScriptSerializer Json=new JavaScriptSerializer(){MaxJsonLength=16*1024*1024};
   public static string Resources;
   static long PayloadOffset,PayloadLength;
-  public static string Log=Path.Combine(WorkDirectory(),"Basalt-0.2.45-compact-install.log");
+  public static string Log=Path.Combine(WorkDirectory(),"Basalt-0.2.46-compact-install.log");
   static string WorkDirectory(){
     if(Directory.Exists(@"F:\")){
       try{string preferred=@"F:\balast\work\installer-runtime";Directory.CreateDirectory(preferred);return preferred;}
@@ -245,7 +245,7 @@ public static class CompactInstaller {
       const string uninstallKey=@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Uninstall\Basalt";
       Registry.SetValue(uninstallKey,"UninstallString",Quote(uninstall));
       Registry.SetValue(uninstallKey,"QuietUninstallString",Quote(uninstall)+" /S");
-      Registry.SetValue(uninstallKey,"DisplayVersion","0.2.45");
+      Registry.SetValue(uninstallKey,"DisplayVersion","0.2.46");
       Registry.SetValue(uninstallKey,"DisplayIcon",Path.Combine(root,"BasaltLauncher.exe"));
       BasaltLifecycle.RegisterFiles(root);
       BasaltLifecycle.ConfigureShortcuts(root,desktopShortcut,startMenuShortcut);
@@ -343,7 +343,7 @@ public sealed class ComponentListBox:ListBox {
 public sealed class CompactWizard:Form {
   Panel[] pages;TextBox folder,installPath;ComponentListBox toolChoices,engineChoices;CheckBox agreement,desktopShortcut,startMenuShortcut;Label detail,status,selectionSummary;ComponentChoice activeChoice;Button scan,next,back,cancel,browse;ProgressBar progress;bool loading,busy,testing;int page;public bool Success;
   public CompactWizard(string root){
-    Text="Basalt 0.2.45 安装";ClientSize=new Size(940,720);FormBorderStyle=FormBorderStyle.FixedSingle;MaximizeBox=false;StartPosition=FormStartPosition.CenterScreen;Font=new Font("Microsoft YaHei UI",9);BackColor=Color.FromArgb(247,249,250);Icon=System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+    Text="Basalt 0.2.46 安装";ClientSize=new Size(940,720);FormBorderStyle=FormBorderStyle.FixedSingle;MaximizeBox=false;StartPosition=FormStartPosition.CenterScreen;Font=new Font("Microsoft YaHei UI",9);BackColor=Color.FromArgb(247,249,250);Icon=System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
     pages=new Panel[3];for(int i=0;i<pages.Length;i++){pages[i]=new Panel(){Bounds=new Rectangle(0,0,940,646),Visible=false};pages[i].Controls.Add(new Label(){Text="01  许可说明     /     02  安装位置     /     03  可选组件",ForeColor=Color.FromArgb(100,119,128),Bounds=new Rectangle(30,73,690,24)});Controls.Add(pages[i]);}
     BuildDisclaimerPage();BuildFolderPage(root);BuildComponentsPage();
     back=new Button(){Text="上一步",Bounds=new Rectangle(576,666,100,36),Enabled=false};back.Click+=(s,e)=>SetPage(page-1);Controls.Add(back);
@@ -353,7 +353,7 @@ public sealed class CompactWizard:Form {
   }
   Label Heading(string text){return new Label(){Text=text,ForeColor=Color.FromArgb(27,48,56),Font=new Font(Font.FontFamily,21,FontStyle.Bold),Bounds=new Rectangle(28,22,720,42)};}
   void BuildDisclaimerPage(){
-    var panel=pages[0];panel.Controls.Add(Heading("安装 Basalt 0.2.45"));
+    var panel=pages[0];panel.Controls.Add(Heading("安装 Basalt 0.2.46"));
     panel.Controls.Add(new Label(){Text="开源资源免责说明",Font=new Font(Font.FontFamily,12,FontStyle.Bold),Bounds=new Rectangle(30,104,820,28)});
     panel.Controls.Add(new Label(){Text="Basalt 客户端基于开源项目，保留原作者版权与许可声明。\n可选第三方资源分别遵循其许可证；Seppia 使用 BUSL-1.1，含商业使用限制。\n安装前请查阅所选资源的许可证，模型权重另受各自许可约束。",Bounds=new Rectangle(30,145,815,120)});
     agreement=new CheckBox(){Text="我已阅读并同意上述开源资源免责说明",Bounds=new Rectangle(30,285,500,28),AutoSize=true};agreement.CheckedChanged+=(s,e)=>{if(page==0&&next!=null)next.Enabled=agreement.Checked;};panel.Controls.Add(agreement);

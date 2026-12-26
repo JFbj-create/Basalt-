@@ -2,7 +2,7 @@
 $ErrorActionPreference='Stop'
 $taskRoot=[IO.Path]::GetFullPath($InstallRoot)
 $taskTools=Join-Path $taskRoot 'tools'
-$taskReport=[ordered]@{version='0.2.45';root=$taskRoot;startedAt=(Get-Date).ToUniversalTime().ToString('o');tools=@();success=$false;rebootRequired=$false}
+$taskReport=[ordered]@{version='0.2.46';root=$taskRoot;startedAt=(Get-Date).ToUniversalTime().ToString('o');tools=@();success=$false;rebootRequired=$false}
 $taskLog=Join-Path $taskTools 'installation-report.json'
 function Invoke-BasaltCheck([string]$Name,[string]$Program,[string[]]$ToolArgs) {
   if(!(Test-Path -LiteralPath $Program)){throw "Missing bundled tool: $Program"}

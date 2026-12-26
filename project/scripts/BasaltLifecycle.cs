@@ -37,7 +37,7 @@ public static class BasaltLifecycle {
   public static void RegisterFiles(string root) {
     root=CheckInstallRoot(root);
     if(!File.Exists(Path.Combine(root,"BasaltLauncher.exe")))throw new IOException("未找到 Basalt 主程序，无法完成安装配置。");
-    var record=new Dictionary<string,object>{{"product","Basalt"},{"schema",1},{"root",root},{"version","0.2.45"}};
+    var record=new Dictionary<string,object>{{"product","Basalt"},{"schema",1},{"root",root},{"version","0.2.46"}};
     File.WriteAllText(Path.Combine(root,Marker),new JavaScriptSerializer().Serialize(record),new UTF8Encoding(false));
   }
   public static void ValidateInstalledRoot(string root) {

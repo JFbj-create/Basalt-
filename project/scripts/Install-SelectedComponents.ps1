@@ -20,7 +20,7 @@ $taskManifest=Get-Content -LiteralPath $ManifestFile -Raw -Encoding UTF8 | Conve
 $taskIds=@($Selected.Split(',') | ForEach-Object {$_.Trim()} | Where-Object {$_} | Select-Object -Unique)
 if($taskIds -contains 'msvc' -and $taskIds -contains 'vscommunity'){$taskIds=@('vscommunity')+@($taskIds | Where-Object {$_ -ne 'vscommunity'})}
 $taskInventory=@(Get-BasaltToolInventory -InstallRoot $taskRoot)
-$taskReport=[ordered]@{version='0.2.45';root=$taskRoot;selected=$taskIds;components=@();success=$false;rebootRequired=$false;startedAt=[DateTime]::UtcNow.ToString('o')}
+$taskReport=[ordered]@{version='0.2.46';root=$taskRoot;selected=$taskIds;components=@();success=$false;rebootRequired=$false;startedAt=[DateTime]::UtcNow.ToString('o')}
 $taskTools=Join-Path $taskRoot 'tools'
 function Save-Report {
   if(!$PlanOnly -and (Test-Path -LiteralPath $taskTools)) {

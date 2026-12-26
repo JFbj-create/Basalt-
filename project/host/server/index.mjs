@@ -175,7 +175,7 @@ if (control && process.platform === 'win32' && !process.env.STRATA_NO_REPAIR_ACC
 /* Which window shows the page (the app window or, when that cannot run, a browser tab) and what only the app window can do: app-ui.mjs. */
 const appUi = createAppUi({ shutdown: () => shutdown() });
 /* The app's version has one source: the desktop shell passes it (STRATA_APP_VERSION, from app/desktop/src-tauri/Cargo.toml). Outside the app it is read from the same file in a checkout, else 'dev'. */
-function appVersion() { return basaltEnabled ? '0.2.45' : appVersionFrom({ env: process.env, here: HERE }); }
+function appVersion() { return basaltEnabled ? '0.2.46' : appVersionFrom({ env: process.env, here: HERE }); }
 const appUpdater = appUi.updater;
 const shellNotifier = createShellNotifier();
 /** What the page needs for the desktop settings: whether this is the desktop app, the port in use, the saved choices and a busy-port notice. */
@@ -777,7 +777,15 @@ async function runRemoteTurn({ selection, message, history, images = [], thinkin
 async function runAgentTurn({ res, controller, chatId, body, message, workspaceId, images = [] }) {
   const seenTools = [];
   let assistantText = '';
+  let entry = null;
   const write = frame => {
+    if (entry) {
+      if (frame.type === 'delta' || frame.type === 'reasoning') serving.mark(entry.id, { phase: frame.type === 'reasoning' ? 'thinking' : 'generating' });
+      if (frame.type === 'stats' || frame.type === 'done') {
+        const keys = ['tokensIn', 'tokensOut', 'tps', 'promptTps', 'cachedTokens', 'promptMs', 'decodeMs', 'usageSource'];
+        serving.mark(entry.id, Object.fromEntries(keys.filter(key => frame[key] !== undefined).map(key => [key, frame[key]])));
+      }
+    }
     if (frame?.type === 'agent-tool' && frame.tool) {
       const idx = seenTools.findIndex(t => t.id === frame.tool.id);
       if (idx >= 0) seenTools[idx] = frame.tool;
@@ -804,7 +812,7 @@ async function runAgentTurn({ res, controller, chatId, body, message, workspaceI
   }
   const started = Date.now();
   // A turn the engine is serving must be visible to the rest of the host (Serving, unload guards).
-  const entry = instance ? serving.open({ client: 'Strata chat', endpoint: '/agent', model: instance.apiModelId, instanceId: instance.id, gpuIds: instance.gpus.map(String), cancel: () => { void agent.stop(chatId); } }) : null;
+  entry = instance ? serving.open({ client: 'Strata chat', endpoint: '/agent', model: instance.apiModelId, instanceId: instance.id, gpuIds: instance.gpus.map(String), cancel: () => { void agent.stop(chatId); } }) : null;
   if (entry) serving.mark(entry.id, { state: 'generating' });
   const settle = (tokensOut, error) => {
     if (entry) serving.finish(entry.id, { tokensOut, durationMs: Date.now() - started, ...(error ? { error } : {}) });
@@ -863,7 +871,7 @@ async function runTurn({ message, history = [], onFrame, signal, client, workspa
   if(native.hasLive()||nativeModelId){
     let instance;try{instance=native.resolveInstance(nativeModelId??native.state().defaultId);}catch(e){const message=plainNoModel(e.message);onFrame({type:'error',message});return {error:message};}const started=Date.now(),cancel=new AbortController();
     const entry=serving.open({client:client??'Strata chat',endpoint:'/chat/completions',model:instance.apiModelId,instanceId:instance.id,gpuIds:instance.gpus.map(String),cancel:()=>cancel.abort()});
-    try{serving.mark(entry.id,{state:'generating'});const applied=selectSkills(skillState,message,workspaceId);const hy4Local=instance.arch==='hy4flash'||/^hy4-flash/i.test(String(instance.model??instance.apiModelId??''));const inklingLocal=instance.arch==='inkling2_loop'||/^inkling-2-mini/i.test(String(instance.model??instance.apiModelId??''));const lingLocal=isLing32Instance(instance),q4Local=isQwen4Instance(instance);const thinkKey=String(thinking).toLowerCase();const effortWord=q4Local?qwen4EffortWord(thinkKey):lingLocal?ling32EffortWord(thinkKey):hy4Local?(thinkKey==='xhigh'?'max':({off:'none',minimal:'high',low:'high',medium:'high',high:'high',max:'max'}[String(thinking).toLowerCase()]??'high')):inklingLocal?({off:'none',xhigh:'max',minimal:'minimal'}[thinkKey]??thinkKey):({off:'none',max:'high'}[String(thinking).toLowerCase()]??(thinkKey==='xhigh'?'high':thinkKey));const result=await proxyCompletion({baseUrl:(instance.baseUrl ? instance.baseUrl + '/v1' : `http://127.0.0.1:${instance.port}/v1`),modelId:instance.apiModelId,authorization:instance.key,sessionId,message:withSkills(skillState,message,workspaceId),history:historyWithSkills(skillState,history,workspaceId),images,extra:{strata_mcp:useTools===true,...(thinkingBudget>0&&String(thinking).toLowerCase()!=='off'?{reasoning_budget_tokens:thinkingBudget}:{}),reasoning_effort:effortWord},systemPrompt:[SYSTEM_PROMPT,userRules.promptBlock()].filter(Boolean).join('\n\n'),signal:signal?AbortSignal.any([signal,cancel.signal]):cancel.signal,onFrame:frame=>{if(frame.type==='delta'||frame.type==='reasoning')serving.mark(entry.id,{phase:frame.type==='reasoning'?'thinking':'generating'});if(frame.type==='stats')serving.mark(entry.id,{tokensOut:frame.tokensOut,tps:frame.tps,promptTps:frame.promptTps});onFrame({...frame,requestId:entry.id,model:instance.label,contextMax:instance.metrics?.engine?.max_context??instance.context,skills:applied.map(s=>s.name)});}});serving.mark(entry.id,{...result,usageSource:result.usageSource});serving.finish(entry.id,{tokensOut:result.tokensOut,durationMs:Date.now()-started});return result;}catch(e){serving.finish(entry.id,{durationMs:Date.now()-started,error:e.message});onFrame({type:'error',message:e.message,...(e.code?{code:e.code}:{}),...(e.details?{details:e.details}:{}),requestId:entry.id});return {error:e.message};}
+    try{serving.mark(entry.id,{state:'generating'});const applied=selectSkills(skillState,message,workspaceId);const hy4Local=instance.arch==='hy4flash'||/^hy4-flash/i.test(String(instance.model??instance.apiModelId??''));const inklingLocal=instance.arch==='inkling2_loop'||/^inkling-2-mini/i.test(String(instance.model??instance.apiModelId??''));const lingLocal=isLing32Instance(instance),q4Local=isQwen4Instance(instance);const thinkKey=String(thinking).toLowerCase();const effortWord=q4Local?qwen4EffortWord(thinkKey):lingLocal?ling32EffortWord(thinkKey):hy4Local?(thinkKey==='xhigh'?'max':({off:'none',minimal:'high',low:'high',medium:'high',high:'high',max:'max'}[String(thinking).toLowerCase()]??'high')):inklingLocal?({off:'none',xhigh:'max',minimal:'minimal'}[thinkKey]??thinkKey):({off:'none',max:'high'}[String(thinking).toLowerCase()]??(thinkKey==='xhigh'?'high':thinkKey));const result=await proxyCompletion({baseUrl:(instance.baseUrl ? instance.baseUrl + '/v1' : `http://127.0.0.1:${instance.port}/v1`),modelId:instance.apiModelId,authorization:instance.key,sessionId,message:withSkills(skillState,message,workspaceId),history:historyWithSkills(skillState,history,workspaceId),images,extra:{strata_mcp:useTools===true,...(thinkingBudget>0&&String(thinking).toLowerCase()!=='off'?{reasoning_budget_tokens:thinkingBudget}:{}),reasoning_effort:effortWord},systemPrompt:[SYSTEM_PROMPT,userRules.promptBlock()].filter(Boolean).join('\n\n'),signal:signal?AbortSignal.any([signal,cancel.signal]):cancel.signal,onFrame:frame=>{if(frame.type==='delta'||frame.type==='reasoning')serving.mark(entry.id,{phase:frame.type==='reasoning'?'thinking':'generating'});if(frame.type==='stats')serving.mark(entry.id,Object.fromEntries(['tokensIn','tokensOut','tps','promptTps','cachedTokens','promptMs','decodeMs'].filter(key=>frame[key]!==undefined).map(key=>[key,frame[key]])));onFrame({...frame,requestId:entry.id,model:instance.label,contextMax:instance.metrics?.engine?.max_context??instance.context,skills:applied.map(s=>s.name)});}});serving.mark(entry.id,{...result,usageSource:result.usageSource});serving.finish(entry.id,{tokensOut:result.tokensOut,durationMs:Date.now()-started});return result;}catch(e){serving.finish(entry.id,{durationMs:Date.now()-started,error:e.message});onFrame({type:'error',message:e.message,...(e.code?{code:e.code}:{}),...(e.details?{details:e.details}:{}),requestId:entry.id});return {error:e.message};}
   }
   runtimeState();
   let instance;

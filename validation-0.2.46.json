@@ -1,0 +1,36 @@
+{
+  "version": "0.2.46",
+  "clientTests": {
+    "total": 453,
+    "passed": 451,
+    "failed": 0,
+    "skipped": 2
+  },
+  "downloadRustTests": {
+    "passed": 49,
+    "failed": 0
+  },
+  "desktopRustTests": {
+    "passed": 70,
+    "failed": 0
+  },
+  "typecheck": "passed",
+  "frontendBuild": "passed",
+  "installedDownload": {
+    "at": "2026-12-26T18:47:16.382Z",
+    "runtime": "D:/Strata/basalt",
+    "version": "0.2.46",
+    "downloadVerified": true,
+    "bytes": 12582912,
+    "requests": 4,
+    "phases": [
+      "connecting",
+      "downloading",
+      "verifying",
+      "done"
+    ],
+    "transportRevision": "binary-probe-streaming-window-3",
+    "telemetryVerified": true
+  },
+  "liveAllEngineGpuInferenceTested": false
+}

@@ -9,7 +9,7 @@ $taskProject=Split-Path $PSScriptRoot -Parent
 $taskOutput=[IO.Path]::GetFullPath($OutputDirectory)
 $taskPayload=[IO.Path]::GetFullPath($PayloadDirectory)
 New-Item -ItemType Directory -Path $taskOutput -Force | Out-Null
-$taskName='Basalt-0.2.45-windows-x64-setup'
+$taskName='Basalt-0.2.46-windows-x64-setup'
 $taskData=Join-Path $taskOutput ($taskName+'.payload.bin')
 & $PythonExecutable (Join-Path $PSScriptRoot 'package-offline.py') --payload $taskPayload --client ([IO.Path]::GetFullPath($ClientInstaller)) --output $taskData
 if($LASTEXITCODE -ne 0){throw 'ZIP64 offline payload creation failed.'}

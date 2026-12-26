@@ -3,7 +3,7 @@ Unicode true
 !include "LogicLib.nsh"
 !include "FileFunc.nsh"
 Name "Basalt"
-BrandingText "Basalt 0.2.45"
+BrandingText "Basalt 0.2.46"
 OutFile "${GENERATOR_OUT}"
 RequestExecutionLevel user
 SilentInstall silent

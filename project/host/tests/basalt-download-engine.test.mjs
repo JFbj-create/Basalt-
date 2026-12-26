@@ -17,12 +17,12 @@ test('download preferences default to 128 adaptive connections and invalid input
   const reopened=createDownloadEngine({directory:d});t.after(()=>reopened.close());assert.equal(reopened.state().settings.connections,64);assert.equal(reopened.state().settings.maxFiles,3);
 });
 test('large model transfers can reach 128 connections while limiting per-connection buffers',()=>{
-  assert.deepEqual(transferProfile(8*1024**3,128),{connections:128,maxConnections:144,baseChunk:4*1024**2});
+  assert.deepEqual(transferProfile(8*1024**3,128),{connections:128,maxConnections:128,baseChunk:4*1024**2});
   assert.equal(transferProfile(1024**3,128).connections,96);
   assert.equal(transferProfile(256*1024**2,128).connections,48);
   assert.equal(transferProfile(32*1024**2,128).connections,16);
   assert.equal(transferProfile(8*1024**3,32).connections,32);
-  assert.equal(transferProfile(8*1024**3,128,2*1024**3).connections,40,'parallel range buffers scale down with available memory');
+  assert.equal(transferProfile(8*1024**3,128,3*1024**3).connections,40,'bounded streaming windows scale down with available memory');
   assert.equal(transferProfile(8*1024**3,128,32*1024**3).connections,128,'high-memory machines can reach the configured ceiling');
 });
 test('all requested context presets and K/M notation are accepted, malformed contexts fail clearly',()=>{

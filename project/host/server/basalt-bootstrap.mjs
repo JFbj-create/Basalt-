@@ -20,7 +20,7 @@ put('STRATA_NO_BUNDLED_ENGINE', '1');
 // The Basalt carrier in the existing installation may be older than the host.
 // The host is the source of truth for the UI version and must not keep showing
 // the version baked into that carrier.
-process.env.STRATA_APP_VERSION = '0.2.45';
+process.env.STRATA_APP_VERSION = '0.2.46';
 const data = join(process.env.STRATA_HOME, 'data');
 mkdirSync(data, { recursive: true });
 const legacyFile = process.env.BASALT_CONFIG || join(roaming, 'BasaltLauncher', 'config.json');

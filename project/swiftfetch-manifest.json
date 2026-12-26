@@ -3,6 +3,8 @@
   "commit": "1088e2cbc4a7ea6721bdb192b69c83ff0ad10e5c",
   "version": "3.0.0",
   "defaultConnections": 128,
-  "binarySHA256": "e3edad6302548c9daddd4aa538f539997ce62d2dc46b3fa78f30069f125839be",
-  "patch": "third-party/swiftfetch-basalt.patch"
+  "binarySHA256": "0d48cd59b3d94fc1a500beea68869d628fa704717beffaec1c0f562b5718000f",
+  "patch": "third-party/swiftfetch-basalt.patch",
+  "transportPatch": "third-party/swiftfetch-transport.patch",
+  "transportRevision": "binary-probe-streaming-window-3"
 }

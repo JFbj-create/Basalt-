@@ -18,6 +18,11 @@ function Invoke-Script([string]$Name,[string[]]$Extra=@()) {
   return [CompactInstaller]::Run('powershell.exe',$taskArguments,$null,120000,[NullString]::Value).GetAwaiter().GetResult()
 }
 function Write-Utf8([string]$Path,[string]$Value) {[IO.File]::WriteAllText($Path,$Value,[Text.UTF8Encoding]::new($true))}
+function Fixture-Hash([string]$Path) {
+  $taskStream=[IO.File]::OpenRead($Path);$taskHasher=[Security.Cryptography.SHA256]::Create()
+  try {return [BitConverter]::ToString($taskHasher.ComputeHash($taskStream)).Replace('-','').ToLowerInvariant()}
+  finally {$taskHasher.Dispose();$taskStream.Dispose()}
+}
 $taskPassed=$false
 try {
   Check 'Actual Windows PowerShell 5.1' {Require ($PSVersionTable.PSVersion.Major -eq 5 -and $PSVersionTable.PSVersion.Minor -eq 1) 'Must test the real Windows PowerShell 5.1 interpreter.'}
@@ -72,13 +77,13 @@ try {
   Add-Type -AssemblyName System.IO.Compression.FileSystem
   $taskArchive=Join-Path $ResourceDirectory 'fixture-engine.zip'
   [IO.Compression.ZipFile]::CreateFromDirectory($taskPayload,$taskArchive)
-  $taskManifest=@{version='0.2.45';coreHostRemovals=@('host/dist/obsolete.txt');components=@(@{id='powerinfer';name='中文测试引擎';kind='zip';engine=$true;bundled=$true;defaultSelected=$false;target='engines/powerinfer';downloadBytes=0;assets=@(@{name='fixture-engine.zip';embedded='fixture-engine.zip';size=(Get-Item -LiteralPath $taskArchive).Length;sha256=(Get-FileHash -LiteralPath $taskArchive -Algorithm SHA256).Hash.ToLowerInvariant()})})}
+  $taskManifest=@{version='0.2.46';coreHostRemovals=@('host/dist/obsolete.txt');components=@(@{id='powerinfer';name='中文测试引擎';kind='zip';engine=$true;bundled=$true;defaultSelected=$false;target='engines/powerinfer';downloadBytes=0;assets=@(@{name='fixture-engine.zip';embedded='fixture-engine.zip';size=(Get-Item -LiteralPath $taskArchive).Length;sha256=(Fixture-Hash $taskArchive)})})}
   $taskRootPayload=Join-Path $ResourceDirectory 'fixture-root'
   [void][IO.Directory]::CreateDirectory($taskRootPayload)
   Write-Utf8 (Join-Path $taskRootPayload 'release-marker.txt') '新的桌面版本覆盖已应用'
   $taskRootArchive=Join-Path $ResourceDirectory 'fixture-root.zip'
   [IO.Compression.ZipFile]::CreateFromDirectory($taskRootPayload,$taskRootArchive)
-  $taskManifest.requiredAssets=@(@{id='desktop-release-fix';target='.';requires='BasaltLauncher.exe';name='fixture-root.zip';embedded='fixture-root.zip';size=(Get-Item -LiteralPath $taskRootArchive).Length;sha256=(Get-FileHash -LiteralPath $taskRootArchive -Algorithm SHA256).Hash.ToLowerInvariant()})
+  $taskManifest.requiredAssets=@(@{id='desktop-release-fix';target='.';requires='BasaltLauncher.exe';name='fixture-root.zip';embedded='fixture-root.zip';size=(Get-Item -LiteralPath $taskRootArchive).Length;sha256=(Fixture-Hash $taskRootArchive)})
   Write-Utf8 (Join-Path $ResourceDirectory 'compact-components.json') ($taskManifest | ConvertTo-Json -Depth 12)
   $taskOldHost=Join-Path $taskInstallRoot 'host/dist'
   [void][IO.Directory]::CreateDirectory($taskOldHost)

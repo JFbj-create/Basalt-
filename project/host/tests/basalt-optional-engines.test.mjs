@@ -398,7 +398,11 @@ function installPythonMocks(pack, { badTokenizer = false, failExtract = false } 
   const terminal = join(dirname(pack.program), 'support', 'terminal');
   put(join(terminal, 'tools', 'strata_tokenizer.py'), `
 import json
+import subprocess
 from pathlib import Path
+# Only the synthetic empty executable needs a help fixture. Real CLI probing is
+# exercised separately against the installed engine without loading weights.
+subprocess.run = lambda *args, **kwargs: subprocess.CompletedProcess(args, 2, stdout='--model --serve --kv --expert-profile', stderr='')
 def extract(model, out):
     ${failExtract ? "raise ValueError('GGUF has no supported BPE tokenizer')" : "assert Path(model).is_file()"}
     path = Path(out) / 'tokenizer'

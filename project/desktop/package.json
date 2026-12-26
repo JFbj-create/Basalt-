@@ -1,7 +1,7 @@
 {
   "name": "strata-desktop",
   "productName": "Basalt",
-  "version": "0.2.45",
+  "version": "0.2.46",
   "private": true,
   "description": "Basalt desktop client based on Strata, powered by the Basalt inference engine.",
   "scripts": {

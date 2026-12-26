@@ -40,7 +40,7 @@ public static class FullInstaller {
   [STAThread] public static int Main(string[] args) {
     AppContext.SetSwitch("Switch.System.IO.UseLegacyPathHandling",false);
     AppContext.SetSwitch("Switch.System.IO.BlockLongPaths",false);
-    log=Path.Combine(Path.GetTempPath(),"Basalt-0.2.45-install.log");
+    log=Path.Combine(Path.GetTempPath(),"Basalt-0.2.46-install.log");
     try {
       bool verify=false,verifyLayout=false,extractOnly=false,validateOnly=false,restart=false;
       string root=null;

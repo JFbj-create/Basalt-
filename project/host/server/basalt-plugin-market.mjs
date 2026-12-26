@@ -31,7 +31,7 @@ export async function pluginFetch(input, { fetcher = fetch, signal, limit = 12 *
     if (url.protocol !== 'https:' || !HOSTS.has(url.hostname) || url.port || url.username || url.password) throw new Error('插件下载地址必须来自所选市场或公开 GitHub。');
     const again=async()=>{await new Promise((resolve,reject)=>{if(deadline.aborted)return reject(deadline.reason);const onAbort=()=>{clearTimeout(timer);reject(deadline.reason);};const timer=setTimeout(()=>{deadline.removeEventListener('abort',onAbort);resolve();},150*(retry+1));deadline.addEventListener('abort',onAbort,{once:true});});return pluginFetch(url.href,{fetcher,signal:deadline,limit,method,body,retry:retry+1});};
     let response;
-    try{response = await fetcher(url.href, { method, ...(body ? { body } : {}), redirect: 'manual', headers: { accept: '*/*', 'user-agent': 'BasaltLauncher/0.2.45', ...(body ? { 'content-type': 'application/json' } : {}) }, signal: deadline });}
+    try{response = await fetcher(url.href, { method, ...(body ? { body } : {}), redirect: 'manual', headers: { accept: '*/*', 'user-agent': 'BasaltLauncher/0.2.46', ...(body ? { 'content-type': 'application/json' } : {}) }, signal: deadline });}
     catch(error){if(retry<2&&!deadline.aborted)return again();throw error;}
     if([408,425,500,502,503,504].includes(response.status)&&retry<2){await response.body?.cancel();return again();}
     if ([301, 302, 303, 307, 308].includes(response.status)) { const location = response.headers.get('location'); await response.body?.cancel(); if (!location) throw new Error('插件来源重定向无效。'); url = new URL(location, url); continue; }

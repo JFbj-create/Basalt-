@@ -16,6 +16,10 @@ $actual = (& git -C $checkout rev-parse HEAD).Trim()
 if ($actual -ne $manifest.commit) { throw 'SwiftFetch source revision mismatch.' }
 & git -C $checkout apply (Join-Path $project $manifest.patch)
 if ($LASTEXITCODE -ne 0) { throw 'SwiftFetch Basalt patch failed.' }
+if ($manifest.transportPatch) {
+  & git -C $checkout apply (Join-Path $project $manifest.transportPatch)
+  if ($LASTEXITCODE -ne 0) { throw 'SwiftFetch transport patch failed.' }
+}
 $cargo = Join-Path $env:USERPROFILE '.cargo\bin\cargo.exe'
 $env:CARGO_BUILD_JOBS = '2'
 $env:CARGO_PROFILE_RELEASE_LTO = 'thin'

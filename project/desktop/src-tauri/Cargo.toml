@@ -1,6 +1,6 @@
 [package]
 name = "strata-desktop"
-version = "0.2.45"
+version = "0.2.46"
 description = "Basalt Desktop, based on Strata and powered by Basalt."
 edition = "2021"
 rust-version = "1.77"

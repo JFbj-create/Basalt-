@@ -16,6 +16,7 @@ import { connectServiceEngine } from './basalt-service-engine.mjs';
 import { createMagnitudeManager } from './basalt-magnitude.mjs';
 import { modelEngineCompatibility, preferredModelEngine } from './basalt-engine-compatibility.mjs';
 import { requestMetrics } from './basalt-request-metrics.mjs';
+import { engineLoadProgress, readLogTail, prometheusTelemetry } from './basalt-engine-telemetry.mjs';
 import { liveGpuMemory, gpuAllocationPlan, gpuRetryOptions, isGpuMemoryFailure, ollamaModelDefinition, llamaLoadedLayers } from './basalt-gpu-allocation.mjs';
 import { effectiveContext, modelContext, validModelContext } from './basalt-context.mjs';
 import { measureEngine } from './basalt-tune-benchmark.mjs';
@@ -25,6 +26,7 @@ import { basaltKvFloor, isKvMemoryFailure, recoveryCandidates, smallerKvFloor } 
 import { isBasaltFamily, engineHardwareIssue, kvCapability } from './basalt-engine-catalog.mjs';
 import { optionalEngineLauncher } from './basalt-optional-engines.mjs';
 import { planBasaltKvPlacement } from './basalt-kv-placement.mjs';
+import { createBasaltLaunchAdapter } from './basalt-launch-compat.mjs';
 
 const read = (file, fallback = {}) => { try { return JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, '')); } catch { return fallback; } };
 const DEFAULT_CONTEXT = 131072;
@@ -38,7 +40,7 @@ const extraFields = [
   { id: 'resident_budget_gib', label: '内存专家缓存（GiB）', group: 'GPU & memory', type: 'number', min: 0, max: 1024, hint: '为专家缓存设置的内存预算。请为系统和其他应用保留足够内存。' },
   { id: 'spec', label: '推测解码词元数', group: 'Serving', type: 'number', min: 0, max: 64, hint: '每步尝试预测的词元数，设为 0 时停用。速度取决于模型和设备。' },
 ];
-export function buildBasaltArgs(model, options, port) {
+export function buildBasaltArgs(model, options, port, { includeExtraArgs = true, omitFlags = [] } = {}) {
   const m = { ...defaults, ...model };
   const tunedValues = m.autotune?.[options.engine ?? m.engine ?? 'basalt']?.values ?? {};
   for (const [id, value] of Object.entries({ ...tunedValues, ...(options.values ?? {}) })) {
@@ -51,7 +53,8 @@ export function buildBasaltArgs(model, options, port) {
     m.ram_reserve_mib = placement.ramReserveMiB;
     m.resident_budget_gib = placement.residentBudgetGiB;
   }
-  const put = (name, value) => { if (value !== undefined && value !== null && value !== '') args.push(name, String(value)); };
+  const omitted = new Set(omitFlags);
+  const put = (name, value) => { if (!omitted.has(name) && value !== undefined && value !== null && value !== '') args.push(name, String(value)); };
   put('--gpu', m.gpu);
   put('--kv', options.kv ?? m.kv);
   put('--kv-resident', m.kv_resident);
@@ -75,7 +78,7 @@ export function buildBasaltArgs(model, options, port) {
   for (const [key, flag] of Object.entries({ conversation_cache_mib: '--conversation-cache-mib', conversation_cache_slots: '--conversation-cache-slots', conversation_cache_min_free_mib: '--conversation-cache-min-free-mib', conversation_cache_disk_mib: '--conversation-cache-disk-mib', conversation_cache_disk_min_tokens: '--conversation-cache-disk-min-tokens' })) put(flag, m[key]);
   const cacheDir = m.conversation_cache_dir || process.env.BASALT_CONVERSATION_CACHE_DIR;
   if (Number(m.conversation_cache_disk_mib) > 0 && cacheDir) put('--conversation-cache-dir', cacheDir);
-  if (m.extra_args?.trim()) {
+  if (includeExtraArgs && m.extra_args?.trim()) {
     const words = m.extra_args.match(/"[^"]*"|'[^']*'|[^\s]+/g) ?? [];
     args.push(...words.map(w => w.replace(/^(["'])(.*)\1$/, '$2')));
   }
@@ -91,7 +94,7 @@ export function normalizeBasaltMetrics(raw) {
     metrics.conversation_cache = { ...metrics.conversation, restores: metrics.conversation.restored, enabled: metrics.engine.conversation_cache_mib > 0, slots: metrics.engine.conversation_cache_slots, budget_mib: metrics.engine.conversation_cache_mib };
   }
   metrics.live ??= { state: 'idle' };
-  metrics.live.running ??= metrics.live.slots?.active ?? metrics.engine.running ?? 0;
+  metrics.live.running ??= metrics.live.slots?.active ?? metrics.engine.running ?? (['reading', 'thinking', 'generating'].includes(metrics.live.state) ? 1 : 0);
   metrics.live.queued ??= metrics.live.slots?.queue_depth ?? 0;
   metrics.requests = (metrics.requests ?? []).sort((a, b) => Number(b.time) - Number(a.time));
   return metrics;
@@ -104,8 +107,8 @@ export function basaltModelReady(health, metrics) {
 }
 
 export function basaltStartupFailure(log = '') {
-  const failed = String(log).split(/\r?\n/).findLast(line => /\[server\]\s+error:.*did not load:/i.test(line));
-  return failed ? failed.replace(/^.*?did not load:\s*/i, '') : null;
+  const failed = String(log).split(/\r?\n/).findLast(line => /\[server\]\s+error:/i.test(line) && /did not load:|model\s+['"]|no model passed its checks:/i.test(line));
+  return failed ? failed.replace(/did not load:/i.test(failed) ? /^.*?did not load:\s*/i : /^.*?\[server\]\s+error:\s*/i, '') : null;
 }
 
 /** Basalt writes real weight-allocation progress to its process log before /metrics is available. */
@@ -182,6 +185,7 @@ async function stopTree(child) {
 
 export function createNativeControl({ directory, changed = () => {}, hardwareProbe = () => [], gpuMemoryProbe = liveGpuMemory, modelsDirectory = () => '', fetcher = fetch, spawnProcess = spawn, runCommand = promisify(execFile), appUpdater = null, beforeUpdate = async () => {}, afterUpdate = async () => {}, requests = () => [], engineInstaller = installEngine, magnitudeManagerFactory = createMagnitudeManager } = {}) {
   mkdirSync(directory, { recursive: true });
+  const adaptBasaltLaunch = createBasaltLaunchAdapter(runCommand);
   const legacyFile = process.env.BASALT_CONFIG || join(process.env.APPDATA || '', 'BasaltLauncher', 'config.json');
   const legacy = read(legacyFile);
   const file = join(directory, 'basalt-models.json');
@@ -306,7 +310,7 @@ export function createNativeControl({ directory, changed = () => {}, hardwarePro
     const engineState = engineManager.state();
     const basaltRow = engineState.engines.find(e => e.id === 'basalt');
     if (basaltRow && installedEngineVersion) basaltRow.version = installedEngineVersion;
-    return { backend: 'basalt', engineState, available: true, checking: false, packaged: false, repo: dirname(engine || file), version: process.env.STRATA_APP_VERSION || '0.2.45', summary: 'Basalt · Engine Basalt', error: null, engine: { usable: !!engine, version: installedEngineVersion, notice: engine ? null : '未找到 Basalt 引擎' }, visionReader: true, downloadDirectory: currentModelsDirectory(),
+    return { backend: 'basalt', engineState, available: true, checking: false, packaged: false, repo: dirname(engine || file), version: process.env.STRATA_APP_VERSION || '0.2.46', summary: 'Basalt · Engine Basalt', error: null, engine: { usable: !!engine, version: installedEngineVersion, notice: engine ? null : '未找到 Basalt 引擎' }, visionReader: true, downloadDirectory: currentModelsDirectory(),
       catalog: { families: [{ family: 'qwen4-35b-a3b', title: 'Qwen4-35B-A3B', about: 'Basalt 本地模型', experimental: false, images: true, sizes }], contexts: [8192, 32768, 65536, 131072, 196608, 262144, 393216, 524288, 1048576], recommendation: { family: 'qwen4-35b-a3b', model: sizes[0]?.id, context: saved.models[0]?.max_context ?? DEFAULT_CONTEXT, why: '' }, context_note: '' },
       installed: { models: saved.models.map(m => ({ model: m.id, model_name: m.name, custom: true, base_family: 'qwen4-35b-a3b', base_model: 'Balanced', display_name: m.name, custom_bytes: m.file_bytes, config: file, ready: modelStatus(m).ready, missing_files: [...modelStatus(m).missing, ...modelStatus(m).changed], context: m.max_context, contextChosen: m.contextExplicit === true, kv: m.kv, visionPrepared: m.visionPrepared !== false, visionChosen: m.visionChosen === true, visionEnabled: [...instances.values()].find(i => i.model === m.id && i.status === 'ready')?.vision ?? m.vision_default !== false, lingMtp: m.drafter === 'off' ? 'off' : m.drafter === 'auto' ? 'auto' : 'on', drafting: m.drafter ?? 'auto', draftLayer: m.drafting_default !== false && m.drafter !== 'off' })), data_folder: currentModelsDirectory(), engine: { version: installedEngineVersion } },
       hardware: { ram_gb: 0, gpus: hardwareProbe().map(g => ({ ...g, name: g.name ?? `GPU ${g.index}`, usable: true })) }, fields,
@@ -321,11 +325,13 @@ export function createNativeControl({ directory, changed = () => {}, hardwarePro
         return { ...structuredClone(instance), phase: effectivePhase, metrics: instance.metrics ? { ...instance.metrics, live: { ...live, state: effectivePhase, running: Math.max(Number(live.running) || 0, current.state === 'generating' ? 1 : 0), queued: Math.max(Number(live.queued) || 0, active.filter(request => request.state === 'queued').length) } } : null };
       }), defaultId, jobs: [...jobs.values()].slice(-12), capabilities: { responses: true, updates: true, rollback: false, calibration: false, componentUpdates: false, dflash2: true }, stoppedForUpdate: null };
   }
-  async function metricsAt(port, requestedContext, previousContext) {
+  async function metricsAt(port, requestedContext, previousContext, knownEngine) {
     const res = await fetcher(`http://127.0.0.1:${port}/metrics`, { signal: AbortSignal.timeout(1500) });
     if (!res.ok) throw new Error(`Basalt metrics HTTP ${res.status}`);
     const raw = await res.json();
-    if (!raw.engine || !('max_context' in raw.engine) || !('engine' in raw.engine || 'version' in raw.engine)) throw new Error('端口没有返回 Basalt 引擎指标。');
+    const knownDashboard = ['strata', 'polystrata'].includes(knownEngine) && typeof raw.engine?.model === 'string' && typeof raw.live?.state === 'string';
+    if (!raw.engine || !('max_context' in raw.engine) || !knownDashboard && !('engine' in raw.engine || 'version' in raw.engine)) throw new Error('端口没有返回 Basalt 引擎指标。');
+    if (knownDashboard) raw.engine.engine ??= knownEngine;
     const metrics = normalizeBasaltMetrics(raw);
     if (validModelContext(requestedContext)) metrics.engine.max_context = effectiveContext(metrics.engine.max_context, requestedContext, previousContext);
     return metrics;
@@ -466,12 +472,27 @@ export function createNativeControl({ directory, changed = () => {}, hardwarePro
     // Selection/ownership errors must leave the current model running.
     const magnitudePrepared = selectedEngine === 'magnitude' ? await prepareMagnitude(model, args, signal) : undefined;
     if (magnitudePrepared) magnitudeOpen(signal);
+    let basaltExecutable, launchCompatibility;
+    const compatibleBasaltArgs = (m, options, port) => buildBasaltArgs(m, options, port, { omitFlags: launchCompatibility?.omittedFlags });
+    if (isBasaltFamily(selectedEngine)) {
+      basaltExecutable = engineManager.executable(selectedEngine) || (selectedEngine === 'basalt' ? enginePath() : null);
+      if (!basaltExecutable) throw new Error('此引擎尚未安装，请到设置 → 推理引擎安装。');
+      const generatedArgs = buildBasaltArgs(model, args, 18500, { includeExtraArgs: false });
+      const fullArgs = buildBasaltArgs(model, args, 18500);
+      // Reject invalid manual options before releasing a healthy active model.
+      // Tuning trials must not benchmark a silently substituted candidate.
+      const strictFlags = args.persist === false ? Object.keys(args.values ?? {}).map(key => ({ prefill: '--prefill', spec: '--spec', drafting: '--drafter', q4_mtp: '--drafter', ple_row_cache: '--ple-row-cache', adapt_every: '--adapt-every', resident_budget_gib: '--resident-budget-gib', checkpoint_pool_mib: '--checkpoint-pool-mib', vram_reserve_mib: '--vram-reserve-mib', ram_reserve_mib: '--ram-reserve-mib' })[key]).filter(Boolean) : [];
+      launchCompatibility = await adaptBasaltLaunch({ executable: basaltExecutable, model, generatedArgs,
+        extraArgs: fullArgs.slice(generatedArgs.length), strictFlags, signal });
+      signal.throwIfAborted();
+    }
     const active = [...instances.values()];
     // Basalt owns one active model slot. Switching model or engine must release the old
     // process first so the next launch gets the full memory budget and a clean context.
     // This also applies when the model path is unchanged but context, vision, GPU or
     // another engine option changed.
     for (const instance of active) await unload(instance.id, true);
+    if (active.some(instance => !instance.external)) args = { ...args, gpuReleasePending: true };
     if (!isBasaltFamily(selectedEngine)) return loadOtherEngine(model, { ...args, engine: selectedEngine }, signal, magnitudePrepared);
     let port = Number(saved.preferences.modelPort || model.port || 18500);
     if (!(await portFree(port))) {
@@ -484,7 +505,7 @@ export function createNativeControl({ directory, changed = () => {}, hardwarePro
     const id = `basalt-${randomUUID()}`;
     const i = { id, engine: selectedEngine, model: model.id, label: model.name, apiModelId: model.alias, aliases: [model.id, model.alias], arch: QWEN4_ARCH, port, key: '', gpus: String(model.gpu).split(',').map(Number), context: args.context ?? model.max_context, requestedContext: args.context ?? model.max_context, parallel: args.parallel, vision: args.vision ? args.vision !== 'no' : model.vision_default, visionReady: true, loadProgress: { stage: 'starting', percent: null, text: '正在启动 Basalt 引擎…' }, status: 'loading', phase: 'loading', loadedAt: new Date().toISOString(), error: null, metrics: null, external: false, mcpServers: {}, mcpTimeoutS: 60 };
     const log = join(directory, `${id}.log`);
-    const executable = engineManager.executable(selectedEngine) || (selectedEngine === 'basalt' ? enginePath() : null);
+    const executable = basaltExecutable;
     if (!executable) throw new Error('此引擎尚未安装，请到设置 → 推理引擎安装。');
     i.loadProgress = { stage: 'planning', percent: null, text: '正在规划 GPU 与内存中的上下文缓存…' };
     instances.set(id, i); emit();
@@ -493,16 +514,37 @@ export function createNativeControl({ directory, changed = () => {}, hardwarePro
     planningLoads.set(id, planningAbort);
     let kvPlacement;
     try {
-      kvPlacement = await planBasaltKvPlacement({ model, options: args, executable, port, runCommand, buildArgs: buildBasaltArgs, signal: planningSignal });
+      kvPlacement = await planBasaltKvPlacement({ model, options: args, executable, port, runCommand, buildArgs: compatibleBasaltArgs, signal: planningSignal });
       planningSignal.throwIfAborted();
-    } catch (error) { instances.delete(id); emit(); throw planningAbort.signal.aborted ? planningAbort.signal.reason : error; }
+      if (kvPlacement?.launchValues) args = { ...args, values: { ...args.values, ...kvPlacement.launchValues } };
+      for (const note of kvPlacement?.notes ?? []) logs.push({ at: new Date().toISOString(), instanceId: id, line: note });
+      if (kvPlacement?.mode === 'streaming' || kvPlacement?.launchValues) {
+        const generatedArgs = buildBasaltArgs(model, { ...args, kvPlacement }, port, { includeExtraArgs: false });
+        const fullArgs = buildBasaltArgs(model, { ...args, kvPlacement }, port);
+        launchCompatibility = await adaptBasaltLaunch({ executable, model, generatedArgs, extraArgs: fullArgs.slice(generatedArgs.length), signal: planningSignal });
+      }
+    } catch (error) {
+      instances.delete(id); emit();
+      if (planningAbort.signal.aborted) throw planningAbort.signal.reason;
+      const floor = !signal.aborted && args.persist !== false && !args.kvFloorRetried && !error.kvFloorRetried && !Number(model.kv_resident)
+        ? smallerKvFloor(error, args.context, args.values?.kv_pool ?? model.kv_pool) : null;
+      if (floor !== null) {
+        logs.push({ at: new Date().toISOString(), line: `加载前检查发现共享 KV 保底超过当前容量，按引擎建议调整为 ${floor} 词元；上下文、预填充批量和缓存精度保持不变。` });
+        return load({ ...args, kvFloorRetried: true, values: { ...args.values, kv_pool: floor } }, signal);
+      }
+      logs.push({ at: new Date().toISOString(), line: error.message });
+      throw error;
+    }
     finally { planningLoads.delete(id); }
     if (kvPlacement) { args = { ...args, kvPlacement }; i.kvPlacement = kvPlacement; }
+    i.launchCompatibility = { verified: launchCompatibility.verified, omittedFlags: launchCompatibility.omittedFlags, notes: launchCompatibility.notes };
+    for (const line of launchCompatibility.notes) logs.push({ at: new Date().toISOString(), instanceId: id, line });
     let fd, child;
     try {
       signal.throwIfAborted();
       fd = openSync(log, 'a');
-      child = spawnProcess(executable, buildBasaltArgs(model, args, port), { cwd: dirname(dirname(executable)), windowsHide: true, stdio: ['ignore', fd, fd], env: { ...process.env, PYTHONUNBUFFERED: '1', PYTHONUTF8: '1', PYTHONIOENCODING: 'utf-8' } });
+      child = spawnProcess(executable, compatibleBasaltArgs(model, args, port), { cwd: dirname(dirname(executable)), windowsHide: true, stdio: ['ignore', fd, fd], env: { ...process.env, PYTHONUNBUFFERED: '1', PYTHONUTF8: '1', PYTHONIOENCODING: 'utf-8' } });
+      for (const note of launchCompatibility.notes) writeFileSync(fd, `[兼容检查] ${note}\n`);
     } catch (error) { instances.delete(id); emit(); throw error; }
     finally { if (fd !== undefined) closeSync(fd); }
     children.set(id, child); instanceLogs.set(id, log); instances.set(id, i); emit();
@@ -585,15 +627,23 @@ export function createNativeControl({ directory, changed = () => {}, hardwarePro
     if (['strata', 'radiance'].includes(instance.engine) && body.data?.[0]?.id) instance.apiModelId = body.data[0].id;
     // Strata serves the full dashboard separately from the OpenAI model list.
     // Reading /v1/models alone loses prefill progress, timings and request history.
-    if (instance.engine === 'strata') {
-      const metrics = await metricsAt(instance.port, instance.requestedContext ?? instance.context);
-      if (!metrics.live || !metrics.engine) throw new Error('正在等待 Strata 监控数据。');
-      return metrics;
+    if (['strata', 'polystrata'].includes(instance.engine)) {
+      try {
+        const metrics = await metricsAt(instance.port, instance.requestedContext ?? instance.context, instance.context, instance.engine);
+        if (metrics.live && metrics.engine) return metrics;
+      } catch { /* A missing optional dashboard must not prevent an otherwise healthy server from loading. */ }
     }
     if (!instance.contextVerified && instance.engine === 'llama.cpp') {
       try { const r = await fetcher(root + '/props', { signal: AbortSignal.timeout(2000) }); if (r.ok) { const props = await r.json(); const context = props.default_generation_settings?.n_ctx; if (Number.isInteger(context) && context > 0) instance.context = Math.min(instance.context, context); instance.contextVerified = true; } } catch {}
     }
-    return { ...requestMetrics(instance, requests()), engine: { engine: instance.engine, version: engineManager.state().engines.find(e => e.id === instance.engine)?.version, model: instance.apiModelId, max_context: instance.context } };
+    const metrics = requestMetrics(instance, requests());
+    if (instance.engine === 'llama.cpp') {
+      try {
+        const r = await fetcher(root + '/metrics', { headers: instance.key ? { authorization: `Bearer ${instance.key}` } : {}, signal: AbortSignal.timeout(1000) });
+        if (r.ok) { const native = prometheusTelemetry(await r.text()); for (const key of ['tok_s', 'prefill_tok_s_mean']) if (native[key] > 0) metrics.live[key] = native[key]; }
+      } catch { /* Disabled Prometheus: retain per-request facts. */ }
+    }
+    return { ...metrics, engine: { engine: instance.engine, version: engineManager.state().engines.find(e => e.id === instance.engine)?.version, model: instance.apiModelId, max_context: instance.context } };
   }
   async function loadMagnitude(model, args, signal, prepared) {
     const manager = managedMagnitude(signal);
@@ -665,6 +715,8 @@ export function createNativeControl({ directory, changed = () => {}, hardwarePro
     if (i.external) { i.baseUrl = config.endpoint; i.port = Number(new URL(config.endpoint).port || 80); }
     let child, spawnError;
     const log = join(directory, `${id}.log`), env = { ...process.env, PYTHONUTF8: '1' };
+    instanceLogs.set(id, log);
+    i.loadProgress = { stage: 'starting', percent: null, text: '正在启动推理引擎…' };
     if (engine === 'ollama') {
       env.OLLAMA_HOST = i.baseUrl || `http://127.0.0.1:${port}`; env.OLLAMA_MODELS = join(directory, 'ollama-models');
       if (!i.external) {
@@ -703,12 +755,14 @@ export function createNativeControl({ directory, changed = () => {}, hardwarePro
       const deadline = Date.now() + 1800000;
       while (Date.now() < deadline) {
         signal.throwIfAborted(); if (spawnError) throw spawnError;
+        const progress = engineLoadProgress(readLogTail(log));
+        if (progress && JSON.stringify(progress) !== JSON.stringify(i.loadProgress)) { i.loadProgress = progress; emit(); }
         if (engine === 'strata' && child?.exitCode === 0) {
           const result = strataResult(i);
           if (result?.serving === false) throw new Error(result.message || result.engine_problem || 'Strata 未能启动模型，请查看引擎日志。');
         }
         if (child && child.exitCode !== null && !(engine === 'strata' && child.exitCode === 0)) throw new Error(`引擎退出 (${child.exitCode})\n${readFileSync(log, 'utf8').slice(-4000)}`);
-        try { i.metrics = await otherMetrics(i); i.status = 'ready'; i.phase = i.metrics.live.state; i.context = i.metrics.engine.max_context ?? i.context;
+        try { i.metrics = await otherMetrics(i); i.status = 'ready'; i.phase = i.metrics.live.state; i.context = i.metrics.engine.max_context ?? i.context; i.loadProgress = undefined;
           if (engine === 'llama.cpp' && i.gpuAllocation && existsSync(log)) { const layers = llamaLoadedLayers(readFileSync(log, 'utf8').slice(-64000)); if (layers !== null) { i.gpuAllocation.effectiveLayers = layers; i.gpuAllocation.message = `自动分配完成：${layers === 0 ? '使用 CPU' : '显卡加载 '+layers+' 层'}，上下文 ${i.context}。`;if (layers === 0) i.gpus = []; } }
           defaultId = id;
           if (args.persist !== false) {

@@ -1,0 +1,430 @@
+diff --git a/src/basalt_http.rs b/src/basalt_http.rs
+new file mode 100644
+index 0000000..7154d92
+--- /dev/null
++++ b/src/basalt_http.rs
+@@ -0,0 +1,214 @@
++//! Concurrency control for Basalt's verified fixed-range HTTP path.
++use parking_lot::Mutex;
++use std::sync::Arc;
++use std::time::{Duration, Instant};
++use tokio::sync::Notify;
++
++// Positional writes need no shared seek cursor or async file mutex. Keep the
++// blocking filesystem calls off the network runtime's worker threads.
++pub(crate) async fn write_range(file: Arc<std::fs::File>, offset: u64, bytes: Vec<u8>) -> anyhow::Result<()> {
++    tokio::task::spawn_blocking(move || -> std::io::Result<()> {
++        let mut written = 0;
++        while written < bytes.len() {
++            #[cfg(windows)]
++            let result = { use std::os::windows::fs::FileExt; file.seek_write(&bytes[written..], offset + written as u64) };
++            #[cfg(unix)]
++            let result = { use std::os::unix::fs::FileExt; file.write_at(&bytes[written..], offset + written as u64) };
++            match result {
++                Ok(0) => return Err(std::io::Error::new(std::io::ErrorKind::WriteZero, "range write made no progress")),
++                Ok(n) => written += n,
++                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
++                Err(e) => return Err(e),
++            }
++        }
++        Ok(())
++    }).await??;
++    Ok(())
++}
++
++pub(crate) async fn sync_ranges(file: Arc<std::fs::File>) -> anyhow::Result<()> {
++    tokio::task::spawn_blocking(move || file.sync_data()).await??;
++    Ok(())
++}
++
++struct State {
++    active: usize,
++    limit: usize,
++    cooldown: Instant,
++    sampled: Instant,
++    bytes: u64,
++    prior_rate: f64,
++    probing: Option<(usize, f64, Instant)>,
++    hold_until: Instant,
++}
++
++pub(crate) struct RangeGate {
++    state: Mutex<State>,
++    maximum: usize,
++    adaptive: bool,
++    changed: Notify,
++}
++
++pub(crate) struct RangePermit(Arc<RangeGate>);
++impl Drop for RangePermit {
++    fn drop(&mut self) {
++        self.0.state.lock().active -= 1;
++        self.0.changed.notify_waiters();
++    }
++}
++
++impl RangeGate {
++    pub(crate) fn new(maximum: usize, adaptive: bool) -> Arc<Self> {
++        Arc::new(Self { maximum, adaptive, changed: Notify::new(), state: Mutex::new(State {
++            active: 0, limit: if adaptive { maximum.min(16) } else { maximum },
++            cooldown: Instant::now(), sampled: Instant::now(), bytes: 0,
++            prior_rate: 0.0, probing: None, hold_until: Instant::now(),
++        }) })
++    }
++
++    pub(crate) async fn acquire(self: &Arc<Self>) -> RangePermit {
++        loop {
++            let notified = self.changed.notified();
++            tokio::pin!(notified);
++            notified.as_mut().enable();
++            let delay = {
++                let mut state = self.state.lock();
++                if state.cooldown > Instant::now() {
++                    state.cooldown.saturating_duration_since(Instant::now())
++                } else if state.active < state.limit {
++                    state.active += 1;
++                    return RangePermit(self.clone());
++                } else { Duration::from_secs(1) }
++            };
++            tokio::select! { _ = tokio::time::sleep(delay) => {}, _ = notified => {} }
++        }
++    }
++
++    // Grow from live network bytes, even while the first ranges are still
++    // streaming. Stop adding sockets when they no longer increase throughput.
++    pub(crate) fn observe(&self, downloaded: u64) {
++        self.observe_at(downloaded, Instant::now());
++    }
++
++    fn observe_at(&self, downloaded: u64, now: Instant) {
++        let mut state = self.state.lock();
++        let seconds = now.saturating_duration_since(state.sampled).as_secs_f64();
++        if seconds < 1.0 { return; }
++        let rate = downloaded.saturating_sub(state.bytes) as f64 / seconds;
++        state.sampled = now;
++        state.bytes = downloaded;
++        if !self.adaptive || now < state.cooldown || rate <= 0.0 { return; }
++        if let Some((prior_limit, prior_rate, since)) = state.probing {
++            // New TCP connections need time to warm up. A single low sample
++            // during their handshake must not suppress them for 12 seconds.
++            if now.saturating_duration_since(since) < Duration::from_secs(2) { return; }
++            state.probing = None;
++            if rate < prior_rate * 1.08 {
++                // Let admitted work finish. Admission returns to the last
++                // useful limit, avoiding reconnect churn and wasted bytes.
++                if rate < prior_rate * 0.85 { state.limit = prior_limit; }
++                state.hold_until = now + Duration::from_secs(12);
++                state.prior_rate = prior_rate;
++                self.changed.notify_waiters();
++                return;
++            }
++        }
++        state.prior_rate = rate;
++        if now < state.hold_until || state.active * 4 < state.limit * 3 || state.limit >= self.maximum { return; }
++        let old = state.limit;
++        state.limit = (old + 8.max(old)).min(self.maximum);
++        state.probing = Some((old, rate, now));
++        self.changed.notify_waiters();
++    }
++
++    pub(crate) fn wait_seconds(&self) -> u64 {
++        self.state.lock().cooldown.saturating_duration_since(Instant::now()).as_secs_f64().ceil() as u64
++    }
++
++    pub(crate) fn throttle(&self, delay: Duration) {
++        let mut state = self.state.lock();
++        // A burst of 429s belongs to one congestion event, not 128 halvings.
++        if self.adaptive && state.cooldown <= Instant::now() {
++            state.limit = (state.limit / 2).max(self.maximum.min(2));
++        }
++        state.cooldown = state.cooldown.max(Instant::now() + delay.min(Duration::from_secs(120)));
++        state.probing = None;
++        state.hold_until = state.cooldown + Duration::from_secs(2);
++        state.sampled = Instant::now();
++        self.changed.notify_waiters();
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    #[tokio::test]
++    async fn admission_respects_limits_and_cancelled_waiters_do_not_leak() {
++        let gate = RangeGate::new(1, false);
++        let permit = gate.acquire().await;
++        assert!(tokio::time::timeout(Duration::from_millis(40), gate.acquire()).await.is_err());
++        drop(permit);
++        drop(tokio::time::timeout(Duration::from_millis(40), gate.acquire()).await.unwrap());
++        assert_eq!(gate.state.lock().active, 0);
++    }
++    #[test]
++    fn throttling_backs_off_once_per_burst_and_fixed_mode_keeps_its_limit() {
++        let gate = RangeGate::new(128, true);
++        assert_eq!(gate.state.lock().limit, 16);
++        gate.throttle(Duration::from_secs(1));
++        gate.throttle(Duration::from_secs(1));
++        assert_eq!(gate.state.lock().limit, 8);
++        assert_eq!(gate.wait_seconds(), 1);
++        let now = Instant::now();
++        { let mut state = gate.state.lock(); state.cooldown = now; state.hold_until = now; state.sampled = now - Duration::from_secs(2); state.active = 8; }
++        gate.observe_at(1024, now);
++        assert_eq!(gate.state.lock().limit, 16);
++        let fixed = RangeGate::new(32, false);
++        fixed.throttle(Duration::from_millis(1));
++        assert_eq!(fixed.state.lock().limit, 32);
++    }
++
++    #[test]
++    fn live_bytes_grow_before_a_range_finishes_then_stop_at_a_bandwidth_plateau() {
++        let gate = RangeGate::new(128, true);
++        let start = Instant::now();
++        { let mut state = gate.state.lock(); state.active = 16; state.sampled = start; }
++        gate.observe_at(1000, start + Duration::from_secs(1));
++        assert_eq!(gate.state.lock().limit, 32);
++        gate.state.lock().active = 32;
++        gate.observe_at(2600, start + Duration::from_secs(2));
++        assert_eq!(gate.state.lock().limit, 32, "allow new connections to warm up");
++        gate.observe_at(4200, start + Duration::from_secs(3));
++        assert_eq!(gate.state.lock().limit, 64);
++        gate.state.lock().active = 64;
++        gate.observe_at(5800, start + Duration::from_secs(4));
++        gate.observe_at(7400, start + Duration::from_secs(5));
++        assert_eq!(gate.state.lock().limit, 64, "flat bandwidth holds admission without churning healthy sockets");
++        gate.observe_at(9000, start + Duration::from_secs(6));
++        assert_eq!(gate.state.lock().limit, 64);
++    }
++
++    #[test]
++    fn stalled_or_draining_transfers_do_not_open_more_connections() {
++        let gate = RangeGate::new(128, true);
++        let start = Instant::now();
++        gate.state.lock().sampled = start;
++        gate.observe_at(0, start + Duration::from_secs(1));
++        gate.observe_at(1000, start + Duration::from_secs(2));
++        assert_eq!(gate.state.lock().limit, 16);
++    }
++
++    #[tokio::test]
++    async fn concurrent_positional_writes_preserve_every_range() {
++        let path = std::env::temp_dir().join(format!("basalt-range-write-{}-{}.bin", std::process::id(), rand::random::<u64>()));
++        let file = Arc::new(std::fs::OpenOptions::new().create_new(true).write(true).read(true).open(&path).unwrap());
++        file.set_len(32 * 65536).unwrap();
++        let jobs = (0..32u64).map(|i| write_range(file.clone(), i * 65536, vec![i as u8; 65536]));
++        for result in futures_util::future::join_all(jobs).await { result.unwrap(); }
++        sync_ranges(file.clone()).await.unwrap();
++        drop(file);
++        let bytes = std::fs::read(&path).unwrap();
++        for i in 0..32 { assert!(bytes[i * 65536..(i+1) * 65536].iter().all(|b| *b == i as u8)); }
++        std::fs::remove_file(path).unwrap();
++    }
++}
+diff --git a/src/lib.rs b/src/lib.rs
+index 9e83426..7c0924e 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -172,3 +172,4 @@ pub use protocols_impls::SftpProvider;
+ pub use protocols_impls::RsyncProvider;
+ #[cfg(feature = "ipfs")]
+ pub use protocols_impls::IpfsProvider;
++mod basalt_http;
+diff --git a/src/main.rs b/src/main.rs
+index 2545e45..cf34f24 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -35,7 +35,7 @@ struct Cli {
+     #[arg(short = 'o', long = "output", help = "输出路径/文件名")]
+     output: Option<PathBuf>,
+ 
+-    #[arg(short = 'c', long = "connections", help = "HTTP 并发连接数 (5G默认18/上限18, 1G默认16/上限24, 2.5G默认32/上限48)")]
++    #[arg(short = 'c', long = "connections", default_value = "128", help = "HTTP 并发连接数 (默认128, 显式设置4-256, 限流时自动退让)")]
+     connections: Option<u32>,
+ 
+     #[arg(long = "base-chunk", help = "覆盖基底块大小 (字节, 如 4194304 = 4MB)")]
+@@ -529,7 +529,7 @@ fn main() {
+         }
+         Err(e) => {
+             if cli.json {
+-                let json = serde_json::json!({"state": "failed", "error": e.to_string()});
++                let json = serde_json::json!({"state": "failed", "error": format!("{:#}", e)});
+                 eprintln!("{}", json);
+             } else {
+                 eprintln!("× 错误: {:#}", e);
+diff --git a/src/speed_engine.rs b/src/speed_engine.rs
+index 6c815b8..6d2576e 100644
+--- a/src/speed_engine.rs
++++ b/src/speed_engine.rs
+@@ -105,13 +105,13 @@ impl Default for DownloadConfig {
+ impl DownloadConfig {
+     pub fn default_headers() -> Vec<(String, String)> {
+         vec![
+-            // ★ IDM 风格 User-Agent: IE11 UA 被大多数镜像/CDN 接受, Chrome UA 被部分站点(如清华镜像)403
+-            ("User-Agent".into(), "Mozilla/5.0 (Windows NT 10.0; Win64; x64; Trident/7.0; rv:11.0) like Gecko".into()),
+-            ("Accept".into(), "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8".into()),
++            // File requests must not negotiate a browser document or compressed
++            // representation: byte ranges and checkpoints address the file itself.
++            ("User-Agent".into(), "Mozilla/5.0".into()),
++            ("Accept".into(), "*/*".into()),
+             ("Accept-Language".into(), "zh-CN,zh;q=0.9,en;q=0.8".into()),
+-            ("Accept-Encoding".into(), "gzip, deflate".into()),
++            ("Accept-Encoding".into(), "identity".into()),
+             ("Connection".into(), "keep-alive".into()),
+-            ("Referer".into(), "about:blank".into()),
+         ]
+     }
+ 
+@@ -895,9 +895,6 @@ impl SwiftFetch {
+             .get(&cfg.url)
+             .headers(headers.clone())
+             .header("range", "bytes=0-0");
+-        if let Some(p) = &cfg.proxy {
+-            req = req.header("x-swiftfetch-proxy", p);
+-        }
+         let resp = req.send().await
+             .with_context(|| "Probe GET Range 请求失败")?;
+         let resp = resp.error_for_status()
+@@ -927,6 +924,12 @@ impl SwiftFetch {
+         let content_length = resp.content_length().unwrap_or(0);
+         let file_size = content_range.unwrap_or(if content_length == 1 { 0 } else { content_length });
+ 
++        // The fixed-range path does not use this sample to choose concurrency.
++        // Do not serially download (and discard) a sample before every transfer.
++        if std::env::var_os("SF_SAFE_HTTP").is_some() {
++            return Ok(ProbeResult { file_size, supports_range: accepts_range || content_range.is_some(),
++                probe_latency_ms: latency, probe_throughput_bps: 0, final_url, loss_rate_guess: 0.0 });
++        }
+         let tp_start = Instant::now();
+         let sample_bytes = std::cmp::min(PROBE_SAMPLE_BYTES, file_size.max(PROBE_SAMPLE_BYTES));
+         let mut probe_headers = headers.clone();
+@@ -1465,66 +1468,110 @@ impl SwiftFetch {
+                 }
+             }
+         }
+-        let mut out=OpenOptions::new().create(true).read(true).write(true).open(&output).await?;
+-        out.set_len(size).await?;
+-        let file=Arc::new(tokio::sync::Mutex::new(out));
++        let output_file=output.clone();
++        let file=Arc::new(tokio::task::spawn_blocking(move || -> std::io::Result<std::fs::File> {
++            let file=std::fs::OpenOptions::new().create(true).truncate(false).read(true).write(true).open(output_file)?;
++            file.set_len(size)?;
++            Ok(file)
++        }).await??);
+         let completed=Arc::new(PMutex::new(completed));
+         let downloaded=Arc::new(AtomicU64::new(completed.lock().iter().enumerate().filter(|(_,v)|**v).map(|(i,_)|(size-i as u64*chunk_size).min(chunk_size)).sum()));
+         let active=Arc::new(AtomicU64::new(0));
+         let stop=Arc::new(std::sync::atomic::AtomicBool::new(false));
+         let task="basalt-http".to_string();
+-        let report={let completed=completed.clone();let downloaded=downloaded.clone();let active=active.clone();let stop=stop.clone();let progress=progress.clone();let checkpoint=checkpoint.clone();let task=task.clone();let resume=self.config.resume_enabled;let file=file.clone();
++        let connections=self.config.connections.clamp(1,256) as usize;
++        let gate=crate::basalt_http::RangeGate::new(connections, std::env::var("SF_ADAPTIVE_HTTP").as_deref()!=Ok("0"));
++        let report={let completed=completed.clone();let downloaded=downloaded.clone();let active=active.clone();let stop=stop.clone();let progress=progress.clone();let checkpoint=checkpoint.clone();let task=task.clone();let resume=self.config.resume_enabled;let file=file.clone();let gate=gate.clone();
+             tokio::spawn(async move {
+                 let mut previous=downloaded.load(Ordering::Relaxed);let mut at=Instant::now();let mut last_checkpoint=Instant::now();
+                 loop {
+                     let current=downloaded.load(Ordering::Relaxed);
++                    gate.observe(current);
+                     let elapsed=at.elapsed().as_secs_f64().max(0.001);
+                     let speed=(current.saturating_sub(previous) as f64/elapsed) as u64;previous=current;at=Instant::now();
+                     if resume && (last_checkpoint.elapsed()>=Duration::from_secs(5) || stop.load(Ordering::Relaxed)) {
+                         // Sync completed ranges once at the checkpoint boundary,
+                         // rather than forcing a flush for every range. The
+                         // checkpoint can then never claim data that wasn't synced.
+-                        let _=file.lock().await.sync_data().await;
+                         let ids:Vec<usize>=completed.lock().iter().enumerate().filter(|(_,v)|**v).map(|(i,_)|i).collect();
+-                        let value=serde_json::json!({"format":"basalt-fixed-v2","size":size,"chunk_size":chunk_size,"completed":ids});
+-                        let _=std::fs::write(&checkpoint,value.to_string());
++                        let synced=crate::basalt_http::sync_ranges(file.clone()).await.is_ok();
++                        if synced {
++                            let value=serde_json::json!({"format":"basalt-fixed-v2","size":size,"chunk_size":chunk_size,"completed":ids});
++                            let temp=checkpoint.with_extension("resume-new");
++                            if tokio::fs::write(&temp,value.to_string()).await.is_ok() {let _=tokio::fs::rename(&temp,&checkpoint).await;}
++                        }
+                         last_checkpoint=Instant::now();
+                     }
+-                    progress(ProgressInfo{task:task.clone(),progress:100.0*current as f64/size as f64,downloaded:current,total:size,speed_bps:speed,eta_sec:if speed>0{Some(size.saturating_sub(current)/speed)}else{None},active_conns:active.load(Ordering::Relaxed) as u32,slow_bases:0,state:"running".into()});
++                    let waiting=gate.wait_seconds();
++                    progress(ProgressInfo{task:task.clone(),progress:100.0*current as f64/size as f64,downloaded:current,total:size,speed_bps:speed,eta_sec:if waiting>0{Some(waiting)}else if speed>0{Some(size.saturating_sub(current)/speed)}else{None},active_conns:active.load(Ordering::Relaxed) as u32,slow_bases:0,state:if waiting>0{"waiting".into()}else{"running".into()}});
+                     if stop.load(Ordering::Relaxed){break;}
+                     tokio::time::sleep(Duration::from_millis(500)).await;
+                 }
+             })};
+         let jobs:Vec<usize>=completed.lock().iter().enumerate().filter(|(_,v)|!**v).map(|(i,_)|i).collect();
+         let headers=Self::build_headers(&self.config,&[]);
+-        let connections=self.config.connections.clamp(1,256) as usize;
+         let results=futures_util::stream::iter(jobs).map(|id|{
+-            let client=client.clone();let headers=headers.clone();let url=probe.final_url.clone();let file=file.clone();let completed=completed.clone();let downloaded=downloaded.clone();let active=active.clone();
++            let client=client.clone();let headers=headers.clone();let url=probe.final_url.clone();let file=file.clone();let completed=completed.clone();let downloaded=downloaded.clone();let active=active.clone();let gate=gate.clone();
+             async move {
+                 let start=id as u64*chunk_size;let end=(start+chunk_size).min(size)-1;let expected=end-start+1;
+-                active.fetch_add(1,Ordering::Relaxed);
+                 let result=async {
+                     let mut last=None;
+-                    for attempt in 0..3 {
++                    // Range length controls HTTP overhead, not RAM usage.
++                    // Flush bounded windows to their own file offsets while
++                    // retaining the received offset across network retries.
++                    let mut bytes=Vec::with_capacity(4*1024*1024);
++                    let mut received=0u64;
++                    let mut disk_failed=false;
++                    for attempt in 0..5 {
++                        let permit=gate.acquire().await;
++                        active.fetch_add(1,Ordering::Relaxed);
+                         let attempt_result:Result<()>=async {
+-                            let response=client.get(&url).headers(headers.clone()).header(reqwest::header::RANGE,format!("bytes={}-{}",start,end)).send().await?;
++                            let offset=start+received;
++                            if offset>end { return Ok(()); }
++                            let response=client.get(&url).headers(headers.clone()).header(reqwest::header::RANGE,format!("bytes={}-{}",offset,end)).send().await?;
++                            if response.status()==reqwest::StatusCode::TOO_MANY_REQUESTS || response.status()==reqwest::StatusCode::SERVICE_UNAVAILABLE {
++                                let delay=response.headers().get(reqwest::header::RETRY_AFTER).and_then(|v|v.to_str().ok()).and_then(|s|s.parse::<u64>().ok()).unwrap_or(1).max(1);
++                                gate.throttle(Duration::from_secs(delay));
++                            }
+                             if response.status()!=reqwest::StatusCode::PARTIAL_CONTENT {return Err(anyhow!("分段请求返回 {}",response.status()));}
+-                            if response.headers().get(reqwest::header::CONTENT_RANGE).and_then(|v|v.to_str().ok())!=Some(format!("bytes {}-{}/{}",start,end,size).as_str()) {return Err(anyhow!("分段响应区间不匹配"));}
+-                            let bytes=response.bytes().await?;
+-                            if bytes.len() as u64!=expected{return Err(anyhow!("分段响应长度不匹配"));}
+-                            {let mut out=file.lock().await;out.seek(std::io::SeekFrom::Start(start)).await?;out.write_all(&bytes).await?;}
+-                            completed.lock()[id]=true;downloaded.fetch_add(expected,Ordering::Relaxed);Ok(())
++                            if response.headers().get(reqwest::header::CONTENT_RANGE).and_then(|v|v.to_str().ok())!=Some(format!("bytes {}-{}/{}",offset,end,size).as_str()) {return Err(anyhow!("分段响应区间不匹配"));}
++                            let mut stream=response.bytes_stream();
++                            while let Some(chunk)=tokio::time::timeout(Duration::from_secs(12),stream.next()).await.map_err(|_|anyhow!("分段接收超时，将从已接收位置续传"))? {
++                                let chunk=chunk?;
++                                if received+chunk.len() as u64>expected {return Err(anyhow!("分段响应超出区间"));}
++                                bytes.extend_from_slice(&chunk);
++                                received+=chunk.len() as u64;
++                                downloaded.fetch_add(chunk.len() as u64,Ordering::Relaxed);
++                                if bytes.len()>=4*1024*1024 {
++                                    let offset=start+received-bytes.len() as u64;
++                                    if let Err(error)=crate::basalt_http::write_range(file.clone(),offset,std::mem::take(&mut bytes)).await {
++                                        disk_failed=true;return Err(error);
++                                    }
++                                    bytes=Vec::with_capacity(4*1024*1024);
++                                }
++                            }
++                            if received!=expected{return Err(anyhow!("分段响应长度不匹配"));}
++                            Ok(())
+                         }.await;
+-                        match attempt_result {Ok(())=>return Ok(()),Err(e)=>last=Some(e)}
+-                        tokio::time::sleep(Duration::from_millis(500*(attempt+1))).await;
++                        active.fetch_sub(1,Ordering::Relaxed);drop(permit);
++                        match attempt_result {Ok(())=>{
++                            // A checkpoint snapshots only fully written IDs,
++                            // then syncs; writes to other ranges may continue.
++                            if !bytes.is_empty() {
++                                crate::basalt_http::write_range(file.clone(),start+received-bytes.len() as u64,bytes).await?;
++                            }
++                            completed.lock()[id]=true;
++                            return Ok(())
++                        },Err(e)=>{if disk_failed{return Err(e);}last=Some(e)}}
++                        if attempt<4 {tokio::time::sleep(Duration::from_millis(250*(attempt+1))).await;}
+                     }
+                     Err(last.unwrap_or_else(||anyhow!("分段下载失败")))
+                 }.await;
+-                active.fetch_sub(1,Ordering::Relaxed);result
++                result
+             }
+         }).buffer_unordered(connections).collect::<Vec<Result<()>>>().await;
+         stop.store(true,Ordering::Relaxed);let _=report.await;
+-        file.lock().await.sync_all().await?;
++        crate::basalt_http::sync_ranges(file.clone()).await?;
+         for result in results{result?;}
+         if self.config.resume_enabled {let _=std::fs::remove_file(&checkpoint);}
+         let elapsed=started.elapsed();

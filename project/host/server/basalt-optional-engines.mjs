@@ -326,6 +326,9 @@ terminal, config_file, model = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
 sys.path[:0] = [str(terminal.parent / 'python-deps'), str(terminal), str(terminal / 'tools')]
 import strata_tokenizer as ST
 cfg = json.loads(config_file.read_text(encoding='utf-8'))
+compat = runpy.run_path(${JSON.stringify(fileURLToPath(new URL('./basalt_poly_compat.py', import.meta.url)))})
+cfg = compat['adapt_config'](cfg, compat['native_flags'](cfg['exe']))
+config_file.write_text(json.dumps(cfg, ensure_ascii=False), encoding='utf-8')
 tpath = Path(cfg['tokenizer'])
 if not (tpath / 'vocab.json').is_file() or not any((tpath / n).is_file() for n in ('merges.json', 'merges.txt')):
     ST.extract(model, config_file.parent)
@@ -354,7 +357,7 @@ export function optionalEngineLauncher(id, model, options, directory, program) {
   const candidates = [original.tokenizer && resolve(cwd, original.tokenizer), join(dirname(resolve(model.path)), 'tokenizer'), dirname(resolve(model.path))].filter(Boolean);
   const tokenizer = candidates.find(path => existsSync(join(path, 'vocab.json')) && ['merges.json', 'merges.txt'].some(name => existsSync(join(path, name))));
   const terminal = join(root, 'support', 'terminal');
-  const args = ['--model', resolve(model.path), '--serve', '--max-context', String(options.context ?? model.max_context ?? 8192), '--kv', 'q8_0'];
+  const args = ['--model', resolve(model.path), '--max-context', String(options.context ?? model.max_context ?? 8192), '--kv', 'q8_0'];
   const config = { ...original, exe: resolve(program), cwd, args, args_written: args.slice(), user_args: args.slice(), model_name: model.alias, parallel: options.parallel || 1, open_browser: false, api_key: '' };
   if (options.vision !== 'yes') { delete config.vision; config.ui_vision_enabled = false; }
   else if (!original.vision) throw new Error('PolyStrata 图片识别需要其原生视觉配置，请先准备对应模型与投影器。');

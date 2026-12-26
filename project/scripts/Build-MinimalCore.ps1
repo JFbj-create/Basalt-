@@ -79,7 +79,7 @@ try {
   $license=Join-Path $payload 'LICENSE-Strata.txt'
   if(!(Test-Path -LiteralPath $license)){$license=Join-Path $repo 'LICENSE'}
   Copy-Item -LiteralPath $license -Destination (Join-Path $stage 'LICENSE-Strata.txt') -Force
-  Copy-Item -LiteralPath (Join-Path $repo 'desktop\src-tauri\icons\icon.ico') -Destination (Join-Path $stage 'Basalt-0.2.45.ico') -Force
+  Copy-Item -LiteralPath (Join-Path $repo 'desktop\src-tauri\icons\icon.ico') -Destination (Join-Path $stage 'Basalt-0.2.46.ico') -Force
   foreach($name in @('LICENSE','THIRD-PARTY-NOTICES.md','SOURCE-NOTES.md')) {
     if(Test-Path -LiteralPath (Join-Path $repo $name)){Copy-Item -LiteralPath (Join-Path $repo $name) -Destination (Join-Path $stage $name) -Force}
   }
@@ -126,13 +126,13 @@ $dependencyFiles
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Basalt" "UninstallString" '"`$INSTDIR\uninstall.exe"'
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Basalt" "InstallLocation" "`$INSTDIR"
   CreateDirectory "`$SMPROGRAMS\Basalt"
-  CreateShortcut "`$SMPROGRAMS\Basalt\Basalt.lnk" "`$INSTDIR\BasaltLauncher.exe" "" "`$INSTDIR\Basalt-0.2.45.ico" 0
+  CreateShortcut "`$SMPROGRAMS\Basalt\Basalt.lnk" "`$INSTDIR\BasaltLauncher.exe" "" "`$INSTDIR\Basalt-0.2.46.ico" 0
 SectionEnd
 Section "Uninstall"
   Delete "`$SMPROGRAMS\Basalt\Basalt.lnk"
   RMDir "`$SMPROGRAMS\Basalt"
   Delete "`$INSTDIR\BasaltLauncher.exe"
-  Delete "`$INSTDIR\Basalt-0.2.45.ico"
+  Delete "`$INSTDIR\Basalt-0.2.46.ico"
   Delete "`$INSTDIR\LICENSE-Strata.txt"
   Delete "`$INSTDIR\LICENSE"
   Delete "`$INSTDIR\THIRD-PARTY-NOTICES.md"

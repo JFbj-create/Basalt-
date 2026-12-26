@@ -35,7 +35,7 @@
       "../../LICENSE": "LICENSE-Strata.txt",
       "../../engines/strata/": "engines/strata/",
       "../../engines/llama.cpp/": "engines/llama.cpp/",
-      "icons/icon.ico": "Basalt-0.2.45.ico"
+      "icons/icon.ico": "Basalt-0.2.46.ico"
     },
     "linux": {
       "appimage": {
@@ -73,6 +73,6 @@
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDA4NDZEQjEyRTI2QzZGQ0IKUldUTGIyemlFdHRHQ0lydG1aQy80M0FKSTB2UGpoMDR3Q25MSDQzNXlXNCtuS2dBRWl3Z2YvRmQK"
     }
   },
-  "version": "0.2.45",
+  "version": "0.2.46",
   "mainBinaryName": "BasaltLauncher"
 }

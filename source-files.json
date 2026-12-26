@@ -18021,8 +18021,8 @@
   },
   {
     "file": "project/README.md",
-    "bytes": 10023,
-    "sha256": "4f71688b3734bbe406b32b09f33517ef654fa01054387c00302cc4a6a855d0bb"
+    "bytes": 10459,
+    "sha256": "34af815a889e019013e9de47f2f7946e55b1299fcc863058386b86704b537f58"
   },
   {
     "file": "project/RELEASE-NOTES-0.2.40.md",
@@ -23041,8 +23041,8 @@
   },
   {
     "file": "project/host/src/screens/ModelMarket.tsx",
-    "bytes": 9671,
-    "sha256": "fa6a5a785a603f6a0911ae42e07c40594dca1748644184ece5c6dfb4c82835c2"
+    "bytes": 10100,
+    "sha256": "8e23ab8042d86568269ac6bffc56a6d414f7095e45d989d8eae03b74e6b730a3"
   },
   {
     "file": "project/host/src/screens/ModelRun.tsx",
@@ -26131,7 +26131,7 @@
   },
   {
     "file": "更新说明.md",
-    "bytes": 16033,
-    "sha256": "2bd6d12e4dd2e87ec0c84ab7aad6439dd610f3cd9df33f072b9f4df1490d6736"
+    "bytes": 16694,
+    "sha256": "1d907ac9ce57cb1b5693aef5b62bf99690f83e03769a3c818caea2bb344a50d3"
   }
 ]

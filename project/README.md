@@ -1,12 +1,14 @@
 <p align="center"><img src="host/public/brand/basalt-lockup-light.svg" alt="Basalt" width="280"></p>
 
-# Basalt 0.2.38
+# Basalt 0.2.45
+
+本次修订改善组件选择页面、补齐桌面与开始菜单快捷方式，并修复模型市场翻页后不回到顶部的问题。完整卸载清理聊天、设置和缓存；升级替换保留个人数据。累计更新内容随发布包提供。
 
 Basalt 是直接基于 [Strata v0.2.34 客户端源码](https://github.com/Niko1221/Strata/tree/v0.2.34) 修改的 Windows 本地 AI 客户端。保留原版 React 界面、Node App Host、Tauri 桌面外壳及 MIT 许可证。本分支将品牌与默认模型管理改为 Basalt，接入 [Basalt 引擎](https://github.com/jesdga95/basalt)，并增加可选推理引擎。感谢 Strata 与各引擎的原作者和贡献者。
 
 ## 安装与首次使用
 
-运行 `Basalt-0.2.38-windows-x64-setup.exe`。安装器、开始菜单与桌面快捷方式均使用 Basalt 名称和图标。首次启动依次选择模型目录、默认引擎、完成设置。这些设置可在以后修改。无需再次下载内置的 llama.cpp CPU 引擎与 Strata CUDA 13 引擎。
+运行 `Basalt-0.2.45-windows-x64-setup.exe`。安装器、开始菜单与桌面快捷方式均使用 Basalt 名称和图标。首次启动依次选择模型目录、默认引擎、完成设置。这些设置可在以后修改。无需再次下载内置的 llama.cpp CPU 引擎与 Strata CUDA 13 引擎。
 
 在模型页点击“添加本地模型”，填写文件夹或完整文件路径后扫描。一个文件夹有多个模型时会列出各个主模型，PLE、Engram、MTP、视觉投影器和后续分片单独显示。添加原文件不会改扩展名，也不会移动或转换权重。删除或移动文件后，模型库会标明缺失并禁止再次加载。
 
@@ -48,7 +50,7 @@ API 地址以软件“API 服务”页为准，默认基础地址为 `http://127
 
 客户端检查 [JFbj-create/Basalt-](https://github.com/JFbj-create/Basalt-) 的发布清单，各引擎分别检查对应官方仓库。GitHub 文件下载优先第三方国内加速服务，失败后尝试官方来源。客户端保留更新签名验证，引擎和模型保留 SHA-256 校验。客户端更新等待当前任务完成后静默安装，引擎采用独立目录安装，在下次加载时使用。第三方镜像与上游接口的可用性会变化。
 
-现有资料仍保存在 `%APPDATA%\BasaltLauncher`，本分支沿用内部 `strata` 子目录以兼容旧对话和设置。安装和卸载均保留模型、对话、设置与用户引擎。首次配置向导独立记录完成状态，旧配置也会获得此次三步设置。
+现有资料仍保存在 `%APPDATA%\BasaltLauncher`，本分支沿用内部 `strata` 子目录以兼容旧对话和设置。正常卸载删除独立安装目录中的软件和组件，以及当前用户的聊天、设置与缓存；安装器调用本版卸载器进行升级替换时保留个人数据。安装目录外的独立模型库和系统共享工具保留。首次配置向导独立记录完成状态，旧配置也会获得此次三步设置。
 
 ## 本版验证范围
 
@@ -80,6 +82,6 @@ npm run build
 
 ## 许可与来源
 
-Strata 界面基线为 v0.2.34，客户端版本为 0.2.38，各引擎版本独立显示。来源与修改说明见 [SOURCE-NOTES.md](SOURCE-NOTES.md)，许可证见 [LICENSE](LICENSE)，分发依赖说明见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。原版 Strata 自动调优与回滚接口尚未移植到所有引擎，工具效果取决于模型能力和上下文容量。
+Strata 界面基线为 v0.2.34，客户端版本为 0.2.45，各引擎版本独立显示。来源与修改说明见 [SOURCE-NOTES.md](SOURCE-NOTES.md)，许可证见 [LICENSE](LICENSE)，分发依赖说明见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。原版 Strata 自动调优与回滚接口尚未移植到所有引擎，工具效果取决于模型能力和上下文容量。
 
 0.2.42 恢复 Strata 监控、预填充进度与系统传感器，增加浏览器对话入口，统一检查客户端和全部推理引擎更新。模型市场可选择下载位置，按主模型文件名建立子文件夹，支持 SwiftFetch 分段暂停续传、速度与剩余时间、移除任务和选择删除下载文件。

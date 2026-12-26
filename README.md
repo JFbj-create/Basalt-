@@ -1,6 +1,11 @@
 
 # Basalt 0.2.45
 
+本次修订修复模型市场翻页后不回到顶部的问题，并包含新版组件选择页面、桌面与开始菜单快捷方式、完整卸载清理。安装包与源码归档请到本仓库 **Releases** 下载；完整累计更新见 [更新说明.md](更新说明.md)。
+
+正常卸载会删除聊天、设置及 `%APPDATA%\BasaltLauncher` 缓存；升级替换保留个人数据。安装目录外的独立模型库与系统共享工具保留。
+
+
 > 仓库布局：应用与安装器源码在 [`project/`](project)，Basalt 原生引擎（v0.11.0）源码在 [`native/basalt-0.11.0/`](native/basalt-0.11.0)，重建脚本在 [`build/rebuild.ps1`](build/rebuild.ps1)。0.2.45 更新内容见 [更新说明.md](更新说明.md)，归档文件清单见 [source-files.json](source-files.json)。
 
 <p align="center"><img src="project/host/public/brand/basalt-lockup-light.svg" alt="Basalt" width="280"></p>
@@ -52,7 +57,7 @@ API 地址以软件“API 服务”页为准，默认基础地址为 `http://127
 
 客户端检查 [JFbj-create/Basalt-](https://github.com/JFbj-create/Basalt-) 的发布清单，各引擎分别检查对应官方仓库。GitHub 文件下载优先第三方国内加速服务，失败后尝试官方来源。客户端保留更新签名验证，引擎和模型保留 SHA-256 校验。客户端更新等待当前任务完成后静默安装，引擎采用独立目录安装，在下次加载时使用。第三方镜像与上游接口的可用性会变化。
 
-现有资料仍保存在 `%APPDATA%\BasaltLauncher`，本分支沿用内部 `strata` 子目录以兼容旧对话和设置。安装和卸载均保留模型、对话、设置与用户引擎。首次配置向导独立记录完成状态，旧配置也会获得此次三步设置。
+现有资料仍保存在 `%APPDATA%\BasaltLauncher`，本分支沿用内部 `strata` 子目录以兼容旧对话和设置。正常卸载清理独立安装目录中的软件和组件、当前用户的聊天、设置与缓存；安装器调用本版卸载器升级时保留个人数据。外部独立模型库与系统共享工具保留。首次配置向导独立记录完成状态，旧配置也会获得此次三步设置。
 
 ## 本版验证范围
 
@@ -87,3 +92,5 @@ npm run build
 Strata 界面基线为 v0.2.34，客户端版本为 0.2.45，各引擎版本独立显示。来源与修改说明见 [SOURCE-NOTES.md](project/SOURCE-NOTES.md)，许可证见 [LICENSE](project/LICENSE)，分发依赖说明见 [THIRD-PARTY-NOTICES.md](project/THIRD-PARTY-NOTICES.md)。原版 Strata 自动调优与回滚接口尚未移植到所有引擎，工具效果取决于模型能力和上下文容量。
 
 0.2.42 恢复 Strata 监控、预填充进度与系统传感器，增加浏览器对话入口，统一检查客户端和全部推理引擎更新。模型市场可选择下载位置，按主模型文件名建立子文件夹，支持 SwiftFetch 分段暂停续传、速度与剩余时间、移除任务和选择删除下载文件。
+
+客户端与安装器保留上游 MIT 许可证及署名，详见 [project/LICENSE](project/LICENSE)。原仓库 CC0 文本存档于 [LICENSE-REPOSITORY-INITIAL.txt](LICENSE-REPOSITORY-INITIAL.txt)，不会取代第三方代码许可证。原生引擎及其他组件分别遵循各自目录中的许可。

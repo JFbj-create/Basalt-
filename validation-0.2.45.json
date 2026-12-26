@@ -1,0 +1,71 @@
+{
+  "version": "0.2.45",
+  "modelMarketPagination": {
+    "passed": true,
+    "checks": [
+      {
+        "mode": "outer",
+        "action": "下一页",
+        "passed": true
+      },
+      {
+        "mode": "outer",
+        "action": "上一页",
+        "passed": true
+      },
+      {
+        "mode": "outer",
+        "action": "same-page search",
+        "passed": true
+      },
+      {
+        "mode": "outer",
+        "action": "filter refresh",
+        "passed": true
+      },
+      {
+        "mode": "outer",
+        "action": "failed request preserves position and results",
+        "passed": true
+      },
+      {
+        "mode": "inner",
+        "action": "下一页",
+        "passed": true
+      },
+      {
+        "mode": "inner",
+        "action": "上一页",
+        "passed": true
+      },
+      {
+        "mode": "inner",
+        "action": "same-page search",
+        "passed": true
+      },
+      {
+        "mode": "inner",
+        "action": "filter refresh",
+        "passed": true
+      },
+      {
+        "mode": "inner",
+        "action": "failed request preserves position and results",
+        "passed": true
+      }
+    ],
+    "browser": "Chrome",
+    "testedActualModelMarket": true,
+    "usedMockMarketApi": true
+  },
+  "modelMarketSourceSha256": "8e23ab8042d86568269ac6bffc56a6d414f7095e45d989d8eae03b74e6b730a3",
+  "installerChecks": 29,
+  "installerSha256": "36082c69f384b2e3351a0edc80f857a1b2132b3c399ab81de6e14448b381fb70",
+  "relatedClientRegression": {
+    "passed": 48,
+    "failed": 0
+  },
+  "typecheck": "passed",
+  "frontendBuild": "passed",
+  "liveModelInferenceTested": false
+}

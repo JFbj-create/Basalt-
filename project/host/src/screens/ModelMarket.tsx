@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { api } from '../lib/client';
 import { useBasaltData } from '../lib/basalt';
 import { Screen } from '../components/layout';
@@ -10,18 +10,27 @@ interface Result { items: Item[]; hasMore: boolean; page: number; source: string
 interface RemoteFile { path: string; bytes: number; sha256?: string; role: string }
 interface Listing { repo: string; provider: string; revision: string; files: RemoteFile[]; gated?: boolean; url: string }
 export function ModelMarket() {
+  const contentRef = useRef<HTMLDivElement>(null);
   const [provider, setProvider] = useState('huggingface'), [query, setQuery] = useState(''), [category, setCategory] = useState(''), [sort, setSort] = useState('downloads'), [format, setFormat] = useState('gguf'), [page, setPage] = useState(1), [result, setResult] = useState<Result | null>(null), [listing, setListing] = useState<Listing | null>(null), [selected, setSelected] = useState<string[]>([]), [busy, setBusy] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState('');
   const [directory, setDirectory] = useState('');
   const { data: client } = useBasaltData<{modelDirectory: string}>('/api/basalt/client');
   const { data: categories, error: categoryError } = useBasaltData<{ items: { id: string; label: string; group: string }[]; at: number }>(`/api/basalt/market/categories?provider=${provider}`);
   async function search(nextPage = 1, taskCategory = category) {
     setBusy(true); setError('');
-    try { const p = new URLSearchParams({ provider, query, category: taskCategory, sort, format, page: String(nextPage) }); const data = await api.get<Result>('/api/basalt/market/search?' + p); setResult(data); setPage(nextPage); requestAnimationFrame(() => document.querySelector('.main__body')?.scrollTo({top:0,behavior:'instant'})); } catch (e) { setError(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
+    try { const p = new URLSearchParams({ provider, query, category: taskCategory, sort, format, page: String(nextPage) }); const data = await api.get<Result>('/api/basalt/market/search?' + p); setResult(data); setPage(nextPage); } catch (e) { setError(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
   }
+  useLayoutEffect(() => {
+    if (!result) return;
+    // The desktop layout scrolls .main; compact layouts can scroll .main__body.
+    // Reset this screen only, after React has committed the new results.
+    const body = contentRef.current?.closest<HTMLElement>('.main__body');
+    body?.scrollTo({ top: 0, behavior: 'instant' });
+    body?.closest<HTMLElement>('.main')?.scrollTo({ top: 0, behavior: 'instant' });
+  }, [result]);
   useEffect(() => { setCategory(''); setResult(null); void search(1, ''); }, [provider]);
   async function show(item: Item) { setBusy(true); setError(''); try { const files = await api.get<Listing>('/api/basalt/market/files?' + new URLSearchParams({ provider, repo: item.id })); setListing(files); setSelected([]); } catch (e) { setError(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); } }
   return <Screen plainHeader title="模型市场" actions={<Btn icon="models" onClick={() => { window.location.hash = '#/models'; }}>本地模型</Btn>}>
-    <div className="stack stack--lg">
+    <div className="stack stack--lg" ref={contentRef}>
       <section className="st-card native-choice"><div className="basalt-market-heading"><span className="basalt-model-hero-icon"><Icon name="search" size={27}/></span><div><h2 className="h3">寻找下一个模型</h2><p className="small muted">Hugging Face 国内镜像与 ModelScope 实时搜索，分类从对应站点获取。下载前请确认模型许可证、格式和设备要求。</p></div></div>
         <form className="basalt-market-search" onSubmit={e => { e.preventDefault(); void search(); }}><Select ariaLabel="模型市场来源" value={provider} options={[{ value: 'huggingface', label: 'Hugging Face · hf-mirror.com' }, { value: 'modelscope', label: 'ModelScope · 国内站点' }]} onChange={p => { setProvider(p); setSort(p === 'modelscope' ? 'trendingScore' : 'downloads'); setFormat(''); }}/><input className="st-input" type="search" aria-label="搜索在线模型" placeholder="搜索模型名称、作者或仓库…" value={query} onChange={e => setQuery(e.target.value)}/><Btn variant="primary" icon="search" disabled={busy} type="submit">{busy ? '正在搜索…' : '搜索模型'}</Btn></form>
         <div className="basalt-market-filters"><Select ariaLabel="模型任务分类" value={category} options={[{ value: '', label: '全部任务分类' }, ...(categories?.items ?? []).map(t => ({ value: t.id, label: `${t.group} · ${t.label}` }))]} onChange={setCategory}/><Select ariaLabel="市场模型格式" value={format} options={[{ value: '', label: '全部格式' }, { value: 'gguf', label: 'GGUF' }, { value: 'basalt', label: 'Basalt（标签筛选）' }]} onChange={setFormat}/><Select ariaLabel="模型市场排序" value={sort} options={provider === 'modelscope' ? [{ value: 'trendingScore', label: '站点综合排序' }] : [{ value: 'downloads', label: '下载最多' }, { value: 'likes', label: '收藏最多' }, { value: 'lastModified', label: '最近更新' }, { value: 'trendingScore', label: '站点推荐' }]} onChange={setSort}/><Btn disabled={busy} onClick={() => void search()}>应用筛选</Btn></div>

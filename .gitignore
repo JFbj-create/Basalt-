@@ -1,0 +1,19 @@
+# Generated output, local credentials and user data
+**/node_modules/
+**/target/
+**/__pycache__/
+**/.venv/
+**/dist/
+*.exe
+*.dll
+*.pdb
+*.log
+*.dpapi
+*.gguf
+*.basalt
+*.strata
+*.safetensors
+.env
+.env.*
+.git-credentials
+github-token.txt

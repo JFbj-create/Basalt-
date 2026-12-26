@@ -1,0 +1,110 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { EventEmitter, once } from 'node:events';
+import { PassThrough } from 'node:stream';
+import { createServer } from 'node:http';
+import { existsSync, mkdtempSync, rmSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { tmpdir } from 'node:os';
+import { createHash } from 'node:crypto';
+import { createDownloadEngine, DOWNLOAD_DEFAULTS, transferProfile } from '../server/basalt-transfer.mjs';
+
+const MB = 1024 ** 2;
+function fixture(t, spawnProcess) {
+  const directory = mkdtempSync(join(tmpdir(), 'basalt-transfer-settings-'));
+  const executable = join(directory, 'swiftfetch.exe');
+  writeFileSync(executable, 'test fixture');
+  const engine = createDownloadEngine({ directory, executable, spawnProcess });
+  t.after(() => { engine.close(); rmSync(directory, { recursive: true, force: true }); });
+  return { directory, executable, engine };
+}
+function fakeProcess(run) {
+  return (executable, args, options) => {
+    const child = new EventEmitter(); child.stdout = new PassThrough(); child.stderr = new PassThrough();
+    child.kill = () => { child.emit('close', 1); return true; };
+    queueMicrotask(() => run({ executable, args, options, child }));
+    return child;
+  };
+}
+
+test('new download preferences persist, reject invalid input atomically and upgrade legacy settings', t => {
+  const { directory, executable, engine } = fixture(t);
+  const custom = { connectionMode: 'fixed', chunkMiB: 16, memoryPercent: 12, workerThreads: 6, retryDelayMs: 200, resume: false };
+  engine.save(custom);
+  assert.deepEqual(engine.state().settings, { ...DOWNLOAD_DEFAULTS, ...custom });
+  for (const input of [{ chunkMiB: 2 }, { connectionMode: 'unknown' }, { memoryPercent: 26 }, { workerThreads: 0 }, { retryDelayMs: -1 }, { resume: 'false' }]) {
+    assert.throws(() => engine.save({ ...input, connections: 32 }));
+    assert.equal(engine.state().settings.connections, 128);
+  }
+  const reopened = createDownloadEngine({ directory, executable }); t.after(() => reopened.close());
+  assert.deepEqual(reopened.state().settings, engine.state().settings);
+  writeFileSync(join(directory, 'download-engine.json'), JSON.stringify({ connections: 64, maxFiles: 3 }));
+  const legacy = createDownloadEngine({ directory, executable }); t.after(() => legacy.close());
+  assert.deepEqual(legacy.state().settings, { ...DOWNLOAD_DEFAULTS, connections: 64, maxFiles: 3 });
+  legacy.save(DOWNLOAD_DEFAULTS); assert.deepEqual(legacy.state().settings, DOWNLOAD_DEFAULTS);
+});
+
+test('manual connections, chunk size and memory budget affect the effective transfer profile', () => {
+  const options = { ...DOWNLOAD_DEFAULTS, connectionMode: 'fixed', chunkMiB: 8, memoryPercent: 10 };
+  assert.deepEqual(transferProfile(32 * MB, 256, 32 * 1024 ** 3, options), { connections: 256, maxConnections: 256, baseChunk: 8 * MB });
+  assert.equal(transferProfile(32 * MB, 256, 1024 ** 3, options).connections, 12);
+  assert.equal(transferProfile(32 * MB, 256, 1024 ** 3, { ...options, memoryPercent: 20 }).connections, 25);
+});
+
+test('saved settings reach SwiftFetch arguments and environment; resume can be disabled globally', async t => {
+  const calls = [], payload = Buffer.from('verified download');
+  const { directory, engine } = fixture(t, fakeProcess(call => {
+    calls.push(call);
+    writeFileSync(call.args[call.args.indexOf('--output') + 1], payload);
+    call.child.emit('close', 0);
+  }));
+  engine.save({ connectionMode: 'fixed', connections: 4, chunkMiB: 8, memoryPercent: 12, workerThreads: 7, resume: false });
+  const target = join(directory, 'model.bin');
+  await engine.download({ urls: ['https://first.example/model'], target, size: payload.length, sha256: createHash('sha256').update(payload).digest('hex'), resume: true });
+  assert.equal(calls[0].args[calls[0].args.indexOf('--base-chunk') + 1], String(8 * MB));
+  assert.equal(calls[0].args[calls[0].args.indexOf('--connections') + 1], '4');
+  assert.equal(calls[0].options.env.SF_WORKER_THREADS, '7');
+  assert.equal(calls[0].options.env.SF_SAFE_HTTP, '1');
+  assert.ok(calls[0].args.includes('--no-resume'));
+  assert.deepEqual(readFileSync(target), payload);
+  engine.save({ resume: true });
+  await engine.download({ urls: ['https://first.example/model'], target: join(directory, 'resumed.bin'), size: payload.length });
+  assert.ok(!calls[1].args.includes('--no-resume'));
+  assert.equal(calls[1].args[calls[1].args.indexOf('--output') + 1], join(directory, 'resumed.bin.swiftfetch-part'));
+});
+
+test('fallback preserves original URL order, retries are bounded and corrupt content never replaces a file', async t => {
+  const urls = ['https://first.example/model', 'https://second.example/model'], calls = [];
+  const { directory, engine } = fixture(t, fakeProcess(call => { calls.push(call.args[call.args.indexOf('--url') + 1]); writeFileSync(call.args[call.args.indexOf('--output') + 1], 'corrupt'); call.child.emit('close', 0); }));
+  engine.save({ retries: 2, retryDelayMs: 0 });
+  const target = join(directory, 'model'); writeFileSync(target, 'original');
+  await assert.rejects(engine.download({ urls, target, sha256: '0'.repeat(64) }), /SHA-256/);
+  assert.deepEqual(calls, [...urls, ...urls]);
+  assert.equal(readFileSync(target, 'utf8'), 'original');
+  assert.equal(engine.state().active, 0);
+});
+
+const binary = fileURLToPath(new URL('../../engines/swiftfetch/swiftfetch.exe', import.meta.url));
+test('bundled SwiftFetch completes a local multi-range download with configured segments and SHA-256', { skip: process.platform !== 'win32' || !existsSync(binary), timeout: 30000 }, async t => {
+  const data = Buffer.alloc(12 * MB, 0x5a), ranges = [];
+  const server = createServer((req, res) => {
+    const match = /^bytes=(\d+)-(\d+)$/.exec(req.headers.range || '');
+    res.setHeader('accept-ranges', 'bytes'); res.setHeader('content-type', 'application/octet-stream');
+    if (req.method === 'HEAD') { res.setHeader('content-length', data.length); return res.end(); }
+    if (!match) { res.setHeader('content-length', data.length); return res.end(data); }
+    const start = Number(match[1]), end = Math.min(Number(match[2]), data.length - 1); ranges.push([start, end]);
+    res.writeHead(206, { 'content-range': `bytes ${start}-${end}/${data.length}`, 'content-length': end - start + 1 });
+    res.end(data.subarray(start, end + 1));
+  });
+  server.listen(0, '127.0.0.1'); await once(server, 'listening');
+  t.after(() => { server.closeAllConnections(); server.close(); });
+  const directory = mkdtempSync(join(tmpdir(), 'basalt-transfer-local-'));
+  const engine = createDownloadEngine({ directory, executable: binary });
+  t.after(() => { engine.close(); rmSync(directory, { recursive: true, force: true }); });
+  engine.save({ connectionMode: 'fixed', connections: 4, chunkMiB: 4, workerThreads: 2, retries: 0, resume: false });
+  const target = join(directory, 'download.bin');
+  await engine.download({ urls: [`http://127.0.0.1:${server.address().port}/model`], target, size: data.length, sha256: createHash('sha256').update(data).digest('hex') });
+  assert.deepEqual(readFileSync(target), data);
+  for (let start = 0; start < data.length; start += 4 * MB) assert.ok(ranges.some(r => r[0] === start && r[1] === start + 4 * MB - 1));
+});

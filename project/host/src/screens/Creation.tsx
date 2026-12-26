@@ -1,0 +1,119 @@
+import { useEffect, useRef, useState } from 'react';
+import { Screen } from '../components/layout';
+import { Btn, Dialog, ErrorNotice, Icon, Select } from '../components/ui';
+import { ComfyPackForm } from '../components/ComfyModels';
+import { api } from '../lib/client';
+import { useBasaltData } from '../lib/basalt';
+import { type ComfyState, type WorkflowField, comfyMessage, downloadWorkflow } from '../lib/comfyui';
+import { navigate } from '../lib/router';
+import { openExternal } from '../lib/open-external';
+import '../styles/comfyui.css';
+
+const FIELD_NAMES:Record<string,string>={text:'提示词',width:'画面宽度',height:'画面高度',steps:'采样步数',seed:'随机种子',noise_seed:'随机种子',cfg:'提示词影响强度',guidance:'引导强度',batch_size:'一次生成数量',length:'视频帧数',frame_rate:'每秒帧数',fps:'每秒帧数',sampler_name:'采样器',scheduler:'调度器',denoise:'重绘幅度',filename_prefix:'保存文件名前缀',image:'输入图片',clip_name:'文本编码器',clip_name1:'文本编码器 1',clip_name2:'文本编码器 2',vae_name:'VAE',ckpt_name:'模型本体',unet_name:'扩散模型',type:'模型架构',device:'运行设备',weight_dtype:'权重精度'};
+const FIELD_HELP:Record<string,string>={text:'写出主体、场景、画风和光线。部分模型对英文提示词支持更好。',width:'像素越大，需要的显存越多。请遵守模型推荐的尺寸。',height:'图片或视频的像素高度，与宽度一起决定画面比例。',steps:'步数越高通常越慢，先使用作者默认值即可。',seed:'相同模型、参数和种子便于复现画面。换一个数字可以得到新结果。',noise_seed:'改变数字可尝试新的画面。',length:'帧数越多，视频越长，也会使用更多显存。',denoise:'0 到 1，越大越接近重新绘制；文生图通常为 1。',cfg:'影响模型对提示词的遵循程度，先保留工作流默认值。'};
+const managedFile=(name:string)=>/^(?:ckpt|unet|vae|clip|diffusion_model)_name\d*$/.test(name);
+
+export function CreationScreen() {
+  const {data,error:statusError,refresh}=useBasaltData<ComfyState>('/api/basalt/comfy',1500);
+  const [workflowId,setWorkflowId]=useState(()=>localStorage.getItem('basalt-comfy-workflow')||'builtin-sd'),[packId,setPackId]=useState('');
+  const [fields,setFields]=useState<WorkflowField[]>([]),[nodes,setNodes]=useState<{id:string;type:string;title:string}[]>([]),[values,setValues]=useState<Record<string,string|number|boolean>>({});
+  const [mode,setMode]=useState<'simple'|'original'>('simple'),[busy,setBusy]=useState(''),[error,setError]=useState(''),[notice,setNotice]=useState(''),[workflowError,setWorkflowError]=useState(''),[workflowLoading,setWorkflowLoading]=useState(false);
+  const [settings,setSettings]=useState(false),[variant,setVariant]=useState('nvidia-cu126'),[cpu,setCpu]=useState(false),[port,setPort]=useState(8188),[addPack,setAddPack]=useState(false);
+  const [saveOpen,setSaveOpen]=useState(false),[saveName,setSaveName]=useState(''),[bridgeReady,setBridgeReady]=useState(false),[advanced,setAdvanced]=useState(false),[dirty,setDirty]=useState(false),[pendingWorkflow,setPendingWorkflow]=useState('');
+  const frame=useRef<HTMLIFrameElement>(null),upload=useRef<HTMLInputElement>(null),workflowDocument=useRef<unknown>(null),requestSeq=useRef(0),bridgeRequests=useRef(new Map<string,{resolve:(v:unknown)=>void;reject:(e:Error)=>void;timer:ReturnType<typeof setTimeout>}>());
+  const workflow=data?.workflows.find(w=>w.id===workflowId), selectedId=packId||data?.selectedPack||data?.models[0]?.id||'',pack=data?.models.find(p=>p.id===selectedId);
+  const ready=!!data?.running&&data.selectedPack===selectedId;
+  const activeJob=data?.jobs.find(j=>['queued','running'].includes(j.state));
+  const mainFields=fields.filter(f=>!managedFile(f.name)&&['text','width','height','steps','seed','noise_seed','length','fps','frame_rate','image'].includes(f.name));
+  const extraFields=fields.filter(f=>!managedFile(f.name)&&!mainFields.includes(f));
+  const currentValues=()=>Object.fromEntries(fields.filter(f=>!managedFile(f.name)).map(f=>[f.key,values[f.key]??f.value]));
+  function validateFields() {
+    for (const field of fields.filter(f=>!managedFile(f.name))) {
+      const value=values[field.key]??field.value;
+      if (field.name==='text' && (!String(value??'').trim())) throw new Error('请先填写提示词。');
+      if (['INT','FLOAT'].includes(field.type)) {
+        const number=typeof value==='number'?value:Number(value);
+        if (!Number.isFinite(number)) throw new Error(`${FIELD_NAMES[field.name]||field.name} 不能为空。`);
+        if (field.type==='INT'&&!Number.isInteger(number)) throw new Error(`${FIELD_NAMES[field.name]||field.name} 必须是整数。`);
+        if (field.min!==undefined&&number<field.min||field.max!==undefined&&number>field.max) throw new Error(`${FIELD_NAMES[field.name]||field.name} 应在 ${field.min??'-∞'} 到 ${field.max??'∞'} 之间。`);
+      }
+    }
+  }
+  useEffect(()=>{if(!data)return;setVariant(data.config.variant);setPort(data.config.port);setCpu(data.config.cpu);},[data?.config.port,data?.config.variant,data?.config.cpu]);
+  useEffect(()=>{if(!data?.workflows.length)return;if(!data.workflows.some(w=>w.id===workflowId)){setWorkflowId(data.workflows[0].id);}},[data?.workflows,workflowId]);
+  useEffect(()=>{localStorage.setItem('basalt-comfy-workflow',workflowId);setValues({});setDirty(false);},[workflowId,selectedId]);
+  useEffect(()=>{
+    const sequence=++requestSeq.current;setWorkflowError('');setFields([]);setNodes([]);workflowDocument.current=null;setWorkflowLoading(true);
+    if(!workflowId)return;
+    void api.get<{document:unknown}>(`/api/basalt/comfy/workflows/${encodeURIComponent(workflowId)}`).then(async item=>{
+      if(sequence!==requestSeq.current)return;workflowDocument.current=item.document;
+      if(ready){try{const inspection=await api.post<{fields:WorkflowField[];nodes:typeof nodes;document:unknown}>('/api/basalt/comfy/inspect',{workflowId,packId:selectedId});if(sequence===requestSeq.current){setFields(inspection.fields);setNodes(inspection.nodes);workflowDocument.current=inspection.document;}}catch(e){if(sequence===requestSeq.current)setWorkflowError(comfyMessage(e));}}
+      if(bridgeReady&&frame.current?.contentWindow)frame.current.contentWindow.postMessage({source:'basalt-host',type:'load',document:workflowDocument.current,theme:document.documentElement.dataset.theme},data?.endpoint||'');
+      if(sequence===requestSeq.current)setWorkflowLoading(false);
+    }).catch(e=>{if(sequence===requestSeq.current){setWorkflowError(comfyMessage(e));setWorkflowLoading(false);}});
+    return()=>{requestSeq.current++;};
+  },[workflowId,selectedId,ready,data?.endpoint]);
+  useEffect(()=>{
+    function receive(event:MessageEvent){
+      if(event.origin!==data?.endpoint||event.source!==frame.current?.contentWindow||event.data?.source!=='basalt-comfy')return;
+      const {type,detail,requestId}=event.data;
+      if(type==='ready'){setBridgeReady(true);if(workflowDocument.current)frame.current?.contentWindow?.postMessage({source:'basalt-host',type:'load',document:workflowDocument.current,theme:document.documentElement.dataset.theme},data.endpoint);}
+      const pending=bridgeRequests.current.get(requestId);if(!pending)return;
+      clearTimeout(pending.timer);bridgeRequests.current.delete(requestId);
+      if(type==='error')pending.reject(new Error(detail.message||'原版编辑器操作失败。'));else pending.resolve(detail);
+    }
+    window.addEventListener('message',receive);return()=>window.removeEventListener('message',receive);
+  },[data?.endpoint]);
+  useEffect(()=>()=>{for(const pending of bridgeRequests.current.values()){clearTimeout(pending.timer);pending.reject(new Error('页面已关闭。'));}bridgeRequests.current.clear();},[]);
+  useEffect(()=>{setBridgeReady(false);},[ready,mode]);
+  async function action(name:string,run:()=>Promise<unknown>){setBusy(name);setError('');try{await run();await refresh();}catch(e){setError(comfyMessage(e));}finally{setBusy('');}}
+  function editorDocument():Promise<unknown>{return new Promise((resolve,reject)=>{if(!bridgeReady||!frame.current?.contentWindow){reject(new Error('原版编辑器尚未连接，请等待加载完成，或使用 JSON 导入。'));return;}const requestId=crypto.randomUUID();const timer=setTimeout(()=>{bridgeRequests.current.delete(requestId);reject(new Error('编辑器未响应，请重新打开原版编辑器。'));},15000);bridgeRequests.current.set(requestId,{resolve,reject,timer});frame.current.contentWindow.postMessage({source:'basalt-host',type:'export',requestId},data?.endpoint||'');});}
+  async function documentToSave(){
+    if(mode==='original')return editorDocument();
+    const source=structuredClone(workflowDocument.current) as Record<string,unknown>;
+    if(!source)throw new Error('工作流尚未加载。');
+    if(!ready)return source;
+    const result=await api.post<{document:unknown}>('/api/basalt/comfy/prepare',{workflowId,document:workflowDocument.current,packId:selectedId,values:currentValues()});
+    return result.document;
+  }
+  function switchWorkflow(id:string){if(id===workflowId)return;if(dirty){setPendingWorkflow(id);return;}setWorkflowId(id);}
+  async function switchMode(next:'simple'|'original') {
+    if(mode===next)return;
+    await action('mode',async()=>{
+      if(next==='original') {
+        if(ready&&!workflowError&&fields.length)workflowDocument.current=await documentToSave();
+        setMode('original');setDirty(true);
+      } else {
+        const document=await editorDocument();
+        const result=await api.post<{fields:WorkflowField[];nodes:typeof nodes;document:unknown}>('/api/basalt/comfy/inspect',{document,packId:selectedId});
+        workflowDocument.current=result.document;setFields(result.fields);setNodes(result.nodes);setValues({});setWorkflowError('');setDirty(true);setMode('simple');
+      }
+    });
+  }
+  async function generate(){await action('generate',async()=>{if(workflowLoading)throw new Error('工作流正在切换，请等待加载完成。');if(mode==='simple')validateFields();const document=mode==='original'?await editorDocument():workflowDocument.current;if(!document)throw new Error('工作流尚未加载完成。');await api.post('/api/basalt/comfy/generate',{workflowId,packId:selectedId,values:mode==='simple'?currentValues():undefined,document,name:workflow?.name});setNotice('已提交生成任务。结果会显示在下方，可随时取消。');});}
+  async function importFiles(files:FileList|null){if(!files?.length)return;await action('import',async()=>{for(const file of Array.from(files)){if(file.size>12*1024**2)throw new Error('JSON 文件超过 12 MB。');const result=await api.post<{id:string}>('/api/basalt/comfy/workflows',{name:file.name.replace(/\.json$/i,''),document:await file.text()});setWorkflowId(result.id);}setNotice('工作流已导入并保存。');});if(upload.current)upload.current.value='';}
+  function fieldControl(f:WorkflowField){const value=values[f.key]??f.value;const change=(v:string|number|boolean)=>{setValues(old=>({...old,[f.key]:v}));setDirty(true);};
+    return <label className="input-field" key={f.key}><span>{FIELD_NAMES[f.name]||f.name}<small className="muted"> · {f.label} #{f.id}</small></span>{f.type==='select'?<Select ariaLabel={`${FIELD_NAMES[f.name]||f.name} ${f.id}`} value={String(value)} options={(f.choices||[]).map(v=>({value:String(v),label:String(v)}))} onChange={v=>{const original=f.choices?.find(c=>String(c)===v);change(original??v);}}/>:f.type==='BOOLEAN'?<input type="checkbox" checked={!!value} onChange={e=>change(e.target.checked)}/>:['INT','FLOAT'].includes(f.type)?<div className="row"><input className="st-input" type="number" min={f.min} max={f.max} step={f.type==='INT'?1:f.step||'any'} value={value===''?'':String(value)} onChange={e=>change(e.target.value===''?'':Number(e.target.value))}/>{/^(noise_)?seed$/.test(f.name)?<Btn size="sm" onClick={()=>change(Math.floor(Math.random()*2**32))}>换一个</Btn>:null}</div>:f.multiline||f.name==='text'?<textarea className="st-input comfy-prompt" rows={f.name==='text'?4:2} value={String(value)} onChange={e=>change(e.target.value)}/>:<input className="st-input" value={String(value)} onChange={e=>change(e.target.value)}/>}<small className="muted">{FIELD_HELP[f.name]||'使用工作流作者默认值；不确定时保持原样。'}</small>{f.name==='image'?<input type="file" aria-label="上传参考图片" accept="image/png,image/jpeg,image/webp" onChange={e=>{const file=e.target.files?.[0];if(!file)return;if(file.size>16*1024**2){setError('参考图片不能超过 16 MB。');return;}void action('upload',async()=>{const reader=new FileReader();const data=await new Promise<string>((done,reject)=>{reader.onload=()=>done(String(reader.result));reader.onerror=reject;reader.readAsDataURL(file);});const result=await api.post<{name:string;subfolder?:string}>('/api/basalt/comfy/upload',{data});change((result.subfolder?result.subfolder+'/':'')+result.name);});}}/>:null}</label>;
+  }
+  return <Screen title="画图视频" sub="选好模型和工作流，按步骤填写，就能开始创作。" width="wide" actions={<><Btn icon="branch" onClick={()=>navigate('workflows')}>工作流市场</Btn><Btn icon="settings" onClick={()=>setSettings(true)}>ComfyUI 设置</Btn></>}>
+    <input ref={upload} type="file" hidden multiple accept=".json,application/json" onChange={e=>void importFiles(e.target.files)}/>
+    <div className="stack stack--lg"><section className="st-card comfy-engine-bar"><div className="row"><span className="basalt-engine-icon"><Icon name="engine" size={23}/></span><div><strong>ComfyUI {data?.version||''}</strong><p className="small muted">{data?.running?'已启动 · 本机运行':data?.starting?'正在启动…':data?.installed?'已安装 · 等待启动模型':'尚未安装 · 联网下载独立环境'}</p></div></div><div className="row comfy-actions">{!data?.installed?<Btn variant="primary" disabled={!!busy||data?.installation?.state==='running'} onClick={()=>void action('install',()=>api.post('/api/basalt/comfy/install',{}))}>联网安装 ComfyUI</Btn>:null}{data?.running?<Btn disabled={!!busy} onClick={()=>void action('stop',()=>api.post('/api/basalt/comfy/stop',{}))}>停止引擎</Btn>:null}<Btn onClick={()=>navigate('models')}>管理模型</Btn></div></section>
+      {data?.installation?<section className="st-card native-choice comfy-progress" role="status"><div className="row comfy-actions"><strong>{data.installation.message}</strong>{data.installation.state==='running'?<Btn size="sm" onClick={()=>void action('cancel-install',()=>api.post('/api/basalt/comfy/cancel-install',{}))}>取消下载</Btn>:null}</div><progress max={100} value={data.installation.percent}/><p className="small muted">{Math.floor(data.installation.percent)}%{data.installation.speed?` · ${(data.installation.speed/1024**2).toFixed(2)} MB/s`:''}{data.installation.source?` · ${data.installation.source}`:''}</p><p className="xs muted local-model-path">当前安装位置 · {data.installation.path}</p></section>:null}
+      {statusError||error?<ErrorNotice message={error||statusError}/>:null}{notice?<p className="small" role="status">{notice}</p>:null}
+      <div className="comfy-workspace"><div className="stack stack--lg"><section className="st-card comfy-step"><div className="comfy-step-heading"><span>1</span><div><h2 className="h3">选择工作流</h2><p className="small muted">图片、视频都由工作流决定，先选与模型匹配的流程。</p></div></div><Select ariaLabel="选择创作工作流" value={workflowId} onChange={switchWorkflow} options={(data?.workflows||[]).map(w=>({value:w.id,label:`${w.kind==='video'?'视频':'图片'} · ${w.name}`}))}/><p className="small muted">{workflow?.description||'使用作者推荐的模型、编码器和参数。导入的原始节点与连线完整保留。'}</p><div className="row comfy-actions"><Btn size="sm" icon="plus" disabled={!!busy} onClick={()=>upload.current?.click()}>导入 JSON</Btn><Btn size="sm" icon="branch" onClick={()=>navigate('workflows')}>找工作流</Btn><Btn size="sm" disabled={!workflow} onClick={()=>{setSaveName(`${workflow?.name||'我的工作流'} · 副本`);setSaveOpen(true);}}>另存工作流</Btn><Btn size="sm" disabled={!workflow||!!busy} onClick={()=>void action('export',async()=>downloadWorkflow(workflow?.name||'工作流',await documentToSave()))}>导出 JSON</Btn></div></section>
+      <section className="st-card comfy-step"><div className="comfy-step-heading"><span>2</span><div><h2 className="h3">检查模型并启动</h2><p className="small muted">模型本体、VAE、文本编码器，三项缺一不可。</p></div></div><Select ariaLabel="选择图像视频模型" value={selectedId} onChange={id=>{setPackId(id);setValues({});}} options={[...(!data?.models.length?[{value:'',label:'请先添加一套图像 / 视频模型'}]:[]),...(data?.models||[]).map(p=>({value:p.id,label:p.name+(p.ready?' · 三项齐全':' · 文件缺失')}))]}/>{pack?<div className="comfy-checklist">{[{label:'模型本体',paths:[pack.path]},{label:'VAE',paths:[pack.vae]},{label:'文本编码器',paths:pack.textEncoders}].map(item=><div key={item.label}><Icon name={item.paths.length&&item.paths.every(p=>p&&!pack.missing.includes(p))?'check':'error'}/><div><strong>{item.label}</strong><p className="xs muted">{item.paths.map(p=>p.split(/[\\/]/).pop()).join('、')||'未选择'}</p></div></div>)}</div>:null}<div className="row comfy-actions"><Btn icon="plus" onClick={()=>setAddPack(true)}>添加模型与附件</Btn>{!ready?<Btn variant="primary" disabled={!!busy||!pack?.ready||!data?.installed||!!data?.running} onClick={()=>void action('start',()=>api.post('/api/basalt/comfy/start',{packId:selectedId}))}>{busy==='start'?'正在启动，请稍候…':'启动这个模型'}</Btn>:<span className="model-ready-badge"><Icon name="check"/>已就绪</span>}</div>{data?.running&&!ready?<p className="small inline-error">当前运行的是另一套模型，请先停止引擎再启动所选模型。</p>:null}</section>
+      <section className="st-card comfy-step"><div className="comfy-step-heading"><span>3</span><div><h2 className="h3">填写内容</h2><p className="small muted">先写提示词，其他参数保持默认就可以试一次。</p></div></div><div className="row comfy-actions"><Btn size="sm" active={mode==='simple'} disabled={!!busy} onClick={()=>void switchMode('simple')}>简明步骤</Btn><Btn size="sm" active={mode==='original'} disabled={!ready||!!busy} onClick={()=>void switchMode('original')}>原版 ComfyUI 编辑器</Btn></div>
+        {mode==='simple'?<div className="stack">{!ready?<p className="small muted">完成第 2 步启动后，自动读取工作流参数。</p>:workflowError?<><ErrorNotice message={workflowError}/><Btn onClick={()=>void switchMode('original')}>用原版编辑器检查和修改</Btn></>:<><div className="comfy-fields">{mainFields.map(fieldControl)}</div><details open={advanced} onToggle={e=>setAdvanced(e.currentTarget.open)}><summary className="small">更多参数 · 按节点展开</summary><div className="comfy-fields">{extraFields.map(fieldControl)}</div></details></>}</div>:ready?<div className="stack"><p className="small muted">这里就是原版 ComfyUI。拖动连线、添加节点、切换模型，操作与原版一致。修改后可“保存编辑器工作流”；或用原版队列按钮直接运行。</p><div className="row comfy-actions"><Btn size="sm" disabled={!bridgeReady||!!busy} onClick={()=>{setSaveName(`${workflow?.name||'工作流'} · 编辑版`);setSaveOpen(true);}}>保存编辑器工作流</Btn><Btn size="sm" onClick={()=>void openExternal(data.endpoint).catch(e=>setError(comfyMessage(e)))}>浏览器全屏打开</Btn><span className="xs muted">{bridgeReady?'已与工作流库连接':'正在连接原版编辑器…'}</span></div><iframe ref={frame} title="原版 ComfyUI 工作流编辑器" src={data.endpoint} className="comfy-editor" allow="clipboard-read; clipboard-write"/></div>:null}
+      </section></div>
+      <aside className="stack stack--lg comfy-result-column"><section className="st-card comfy-step"><div className="comfy-step-heading"><span>4</span><div><h2 className="h3">开始生成</h2><p className="small muted">结果自动保存在本机，也可以预览和下载。</p></div></div><Btn variant="primary" block icon="play" disabled={!!busy||!ready||!!activeJob||(mode==='simple'&&(!fields.length||!!workflowError))||(mode==='original'&&!bridgeReady)} onClick={()=>void generate()}>{busy==='generate'?'正在提交…':activeJob?'正在生成…':workflow?.kind==='video'?'生成视频':'生成图片'}</Btn><p className="xs muted">首次加载权重可能较慢。大分辨率、长视频会占用更多显存。</p>{activeJob?<div className="comfy-progress"><p className="small" role="status">{activeJob.message}</p>{activeJob.percent>0?<progress max={100} value={activeJob.percent}/>:<progress max={100}/>}<Btn size="sm" onClick={()=>void action('cancel',()=>api.post(`/api/basalt/comfy/jobs/${activeJob.id}/cancel`,{}))}>取消这次生成</Btn></div>:null}</section>
+        <section className="st-card comfy-step"><h2 className="h3">生成结果</h2>{!data?.jobs.length?<div className="basalt-empty"><Icon name="image" size={36}/><p className="small muted">第一张作品会出现在这里。</p></div>:<div className="stack">{data.jobs.slice(0,12).map(job=><article key={job.id} className="comfy-result"><strong>{job.name}</strong><p className={job.state==='error'?'small inline-error':'small muted'}>{job.message}</p>{job.outputs?.map((output,index)=><div key={`${job.id}-${index}`}>{/\.(mp4|webm|mov)$/i.test(output.filename)?<video controls preload="metadata" src={output.url}/>:/\.(png|jpe?g|webp|gif|avif)$/i.test(output.filename)?<img src={output.url} alt={output.filename} loading="lazy"/>:null}<a className="st-btn st-btn--ghost st-btn--sm" href={output.url} download={output.filename}>下载 {output.filename}</a></div>)}</article>)}</div>}</section>
+        {nodes.length?<section className="st-card comfy-step"><h2 className="h4">完整工作流</h2><ol className="comfy-node-list">{nodes.map(n=><li key={n.id}><strong>{n.title}</strong><small className="muted">{n.type} · #{n.id}</small></li>)}</ol></section>:null}
+      </aside></div>
+      <details className="st-card native-choice"><summary className="small">ComfyUI 引擎日志</summary><pre className="basalt-engine-log">{data?.logs.map(l=>l.line).join('\n')||'尚无引擎日志。'}</pre>{data?.error?<p className="small inline-error">{data.error}</p>:null}</details>
+    </div>
+    <Dialog open={settings} title="ComfyUI 安装与设置" onClose={()=>setSettings(false)} actions={<><Btn onClick={()=>setSettings(false)}>关闭</Btn><Btn variant="primary" disabled={!!busy||data?.running} onClick={()=>void action('settings',async()=>{await api.post('/api/basalt/comfy/settings',{variant,cpu,port});setSettings(false);})}>保存设置</Btn></>}><div className="stack"><p className="small muted">独立联网安装，不打包模型。每次安装与更新都会测试下载源，按实测速度选择来源，失败自动换源；使用官方摘要校验。</p><label className="input-field"><span>显卡安装规格</span><Select ariaLabel="ComfyUI安装规格" value={variant} onChange={setVariant} options={[{value:'nvidia-cu126',label:'NVIDIA · CUDA 12.6（兼容驱动较广）'},{value:'nvidia',label:'NVIDIA · 官方默认便携版'},{value:'amd',label:'AMD · 官方便携版（以官方支持显卡为准）'},{value:'intel',label:'Intel · 官方便携版（以官方支持显卡为准）'}]}/></label><label className="row small"><input type="checkbox" checked={cpu} onChange={e=>setCpu(e.target.checked)}/>使用 CPU 运行（无兼容显卡时，生成速度较慢）</label><label className="input-field"><span>本机服务端口</span><input className="st-input" type="number" min={1024} max={65535} value={port} onChange={e=>setPort(Number(e.target.value))}/></label><p className="xs muted local-model-path">安装位置 · {data?.root}</p><div className="row comfy-actions"><Btn disabled={!!busy||data?.running||data?.installation?.state==='running'} onClick={()=>void action('install',async()=>{await api.post('/api/basalt/comfy/settings',{variant,cpu,port});await api.post('/api/basalt/comfy/install',{update:!!data?.installed});setSettings(false);})}>{data?.installed?'联网更新 ComfyUI':'按此规格联网安装'}</Btn><Btn disabled={!!busy} onClick={()=>void action('check',()=>api.post('/api/basalt/comfy/check',{}))}>检查更新</Btn></div>{data?.update?<p className="small">{data.update.message||data.update.error}</p>:null}<p className="small muted">模型与自己的工作流由 Basalt 单独保存，更新引擎会保留它们。原版自定义节点需要在新版本重新配置。</p></div></Dialog>
+    <Dialog open={addPack} title="添加图像 / 视频模型" onClose={()=>setAddPack(false)}><ComfyPackForm onDone={pack=>{setAddPack(false);setPackId(pack.id);void refresh();}} onCancel={()=>setAddPack(false)}/></Dialog>
+    <Dialog open={saveOpen} title="保存自己的工作流" onClose={()=>setSaveOpen(false)} actions={<><Btn onClick={()=>setSaveOpen(false)}>取消</Btn><Btn variant="primary" disabled={!!busy||!saveName.trim()} onClick={()=>void action('save',async()=>{const document=await documentToSave();const saved=await api.post<{id:string}>('/api/basalt/comfy/workflows',{name:saveName,document});setDirty(false);setSaveOpen(false);setWorkflowId(saved.id);setNotice('工作流已保存，可以随时切换或导出 JSON。');})}>保存到工作流库</Btn></>}><label className="input-field"><span>工作流名称</span><input className="st-input" autoFocus value={saveName} onChange={e=>setSaveName(e.target.value)}/></label></Dialog>
+    <Dialog open={!!pendingWorkflow} title="切换工作流前保存修改？" onClose={()=>setPendingWorkflow('')} actions={<><Btn onClick={()=>setPendingWorkflow('')}>继续编辑</Btn><Btn onClick={()=>{setDirty(false);setWorkflowId(pendingWorkflow);setPendingWorkflow('');}}>放弃修改并切换</Btn><Btn variant="primary" onClick={()=>{setPendingWorkflow('');setSaveName(`${workflow?.name||'工作流'} · 副本`);setSaveOpen(true);}}>先保存副本</Btn></>}><p>当前提示词或参数已有修改。保存后可以从工作流列表再次打开。</p></Dialog>
+  </Screen>;
+}

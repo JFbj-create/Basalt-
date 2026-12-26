@@ -1,0 +1,593 @@
+{
+  "schema": 1,
+  "version": "0.2.45",
+  "maxInstallerBytes": 900000000,
+  "networkPolicy": "Only selected missing network components may download. Core and bundled tools work offline.",
+  "components": [
+    {
+      "id": "python",
+      "name": "Python 3.11 / pip",
+      "description": "内置压缩包，勾选后解压；已有兼容 Python 与 pip 则复用。",
+      "assets": [
+        {
+          "id": "python",
+          "name": "python-3.11.9-private.zip",
+          "sha256": "ec19f9baa3c9b47a1d6b009adf9578ad8057bfee598b955477765a5b7c5e2c55",
+          "size": 13176841,
+          "embedded": "python-3.11.9-private.zip"
+        }
+      ],
+      "kind": "zip",
+      "target": "tools/python/3.11",
+      "bundled": true,
+      "downloadBytes": 0,
+      "defaultSelected": false
+    },
+    {
+      "id": "sculta",
+      "name": "Sculta 0.4.7 CLI / MCP",
+      "description": "内置压缩包，模型自动发现 MCP。",
+      "assets": [
+        {
+          "id": "sculta",
+          "name": "sculta-windows-x86_64.zip",
+          "sha256": "e3219806d314595138a8cba5ab9cbee6c8dc3f2d212ceaa5bbff75808eb30eea",
+          "size": 4034554,
+          "embedded": "sculta-windows-x86_64.zip"
+        }
+      ],
+      "kind": "zip",
+      "target": "tools/sculta",
+      "bundled": true,
+      "downloadBytes": 0,
+      "defaultSelected": false
+    },
+    {
+      "id": "powershell",
+      "name": "PowerShell 7.6.6",
+      "description": "内置压缩包，复用已安装的 7.6.6 或更新版本。",
+      "assets": [
+        {
+          "id": "powershell",
+          "name": "PowerShell-7.6.6-win-x64.zip",
+          "sha256": "02fe458be20493fbdf43f61ea20610b811ee6c738ab1676c61b9cfcd1a33c860",
+          "size": 106328873,
+          "embedded": "PowerShell-7.6.6-win-x64.zip"
+        }
+      ],
+      "kind": "zip",
+      "target": "tools/powershell/7.6.6",
+      "bundled": true,
+      "downloadBytes": 0,
+      "defaultSelected": false
+    },
+    {
+      "id": "cuda13",
+      "name": "CUDA 13.5 编译 / 推理组件",
+      "description": "联网获取 NVIDIA 官方组件，保留 nvcc、头文件与推理运行库。",
+      "assets": [
+        {
+          "id": "cuda-13.5.1-cccl",
+          "name": "cccl-windows-x86_64-13.3.5.0.6-archive.zip",
+          "url": "https://developer.download.nvidia.com/compute/cuda/redist/cccl/windows-x86_64/cccl-windows-x86_64-13.3.5.0.6-archive.zip",
+          "sha256": "33b31a28db58aff9bd0a60a53e8424086b65da0684dade8f3c81ff2ff6f6a563",
+          "size": 4220625,
+          "stripRoot": true
+        },
+        {
+          "id": "cuda-13.5.1-cuda_crt",
+          "name": "cuda_crt-windows-x86_64-13.5.79-archive.zip",
+          "url": "https://developer.download.nvidia.com/compute/cuda/redist/cuda_crt/windows-x86_64/cuda_crt-windows-x86_64-13.5.79-archive.zip",
+          "sha256": "e4e5bd6e8cdacc935e85c82c26fca462cbfdd13eb73b6b4928e96c3f1cadcde9",
+          "size": 177779,
+          "stripRoot": true
+        },
+        {
+          "id": "cuda-13.5.1-cuda_cudart",
+          "name": "cuda_cudart-windows-x86_64-13.5.76-archive.zip",
+          "url": "https://developer.download.nvidia.com/compute/cuda/redist/cuda_cudart/windows-x86_64/cuda_cudart-windows-x86_64-13.5.76-archive.zip",
+          "sha256": "63e35198e7eb0a07d109dd57806eeadc35df4234b18a0005e95243268a6309fa",
+          "size": 2803482,
+          "stripRoot": true
+        },
+        {
+          "id": "cuda-13.5.1-cuda_nvcc",
+          "name": "cuda_nvcc-windows-x86_64-13.5.79-archive.zip",
+          "url": "https://developer.download.nvidia.com/compute/cuda/redist/cuda_nvcc/windows-x86_64/cuda_nvcc-windows-x86_64-13.5.79-archive.zip",
+          "sha256": "e65a7099659847ab60ab585a476a9650de67b5a62db1c54a29e628f171073090",
+          "size": 35595287,
+          "stripRoot": true
+        },
+        {
+          "id": "cuda-13.5.1-cuda_nvrtc",
+          "name": "cuda_nvrtc-windows-x86_64-13.5.79-archive.zip",
+          "url": "https://developer.download.nvidia.com/compute/cuda/redist/cuda_nvrtc/windows-x86_64/cuda_nvrtc-windows-x86_64-13.5.79-archive.zip",
+          "sha256": "0cba2291b38b84a7ef9b848ef55a31505694ad5df34391867cd5105d50c0c910",
+          "size": 363170893,
+          "stripRoot": true
+        },
+        {
+          "id": "cuda-13.5.1-cuda_nvprune",
+          "name": "cuda_nvprune-windows-x86_64-13.5.76-archive.zip",
+          "url": "https://developer.download.nvidia.com/compute/cuda/redist/cuda_nvprune/windows-x86_64/cuda_nvprune-windows-x86_64-13.5.76-archive.zip",
+          "sha256": "99c962562e2a3c758f591655a75c0d4d36355f326ef456be6f564df93cc0410c",
+          "size": 11187241,
+          "stripRoot": true
+        },
+        {
+          "id": "cuda-13.5.1-cuda_nvtx",
+          "name": "cuda_nvtx-windows-x86_64-13.5.76-archive.zip",
+          "url": "https://developer.download.nvidia.com/compute/cuda/redist/cuda_nvtx/windows-x86_64/cuda_nvtx-windows-x86_64-13.5.76-archive.zip",
+          "sha256": "e2169e92504d1cbd5714dbbce6811cd012dcfe8e37e8ad40da3bc69044ffa694",
+          "size": 202207,
+          "stripRoot": true
+        },
+        {
+          "id": "cuda-13.5.1-cuda_profiler_api",
+          "name": "cuda_profiler_api-windows-x86_64-13.5.76-archive.zip",
+          "url": "https://developer.download.nvidia.com/compute/cuda/redist/cuda_profiler_api/windows-x86_64/cuda_profiler_api-windows-x86_64-13.5.76-archive.zip",
+          "sha256": "c7eeb37aa10774bc47806fc9f269e3791bda0c633d8698d0c802e423ac40c87e",
+          "size": 26348,
+          "stripRoot": true
+        },
+        {
+          "id": "cuda-13.5.1-cuda_cupti",
+          "name": "cuda_cupti-windows-x86_64-13.5.76-archive.zip",
+          "url": "https://developer.download.nvidia.com/compute/cuda/redist/cuda_cupti/windows-x86_64/cuda_cupti-windows-x86_64-13.5.76-archive.zip",
+          "sha256": "0dfacffb56eb44a316f9ca30c78a7d018806e19f356f8f4940ba867cb586eea8",
+          "size": 18481744,
+          "stripRoot": true
+        },
+        {
+          "id": "cuda-13.5.1-libcublas",
+          "name": "libcublas-windows-x86_64-13.11.0.59-archive.zip",
+          "url": "https://developer.download.nvidia.com/compute/cuda/redist/libcublas/windows-x86_64/libcublas-windows-x86_64-13.11.0.59-archive.zip",
+          "sha256": "4519f1f5e6db7659b2b586cdfbdffa27a1f67366b47f62adbf31a41b8c088ee8",
+          "size": 382834265,
+          "stripRoot": true
+        },
+        {
+          "id": "cuda-13.5.1-libnvjitlink",
+          "name": "libnvjitlink-windows-x86_64-13.5.79-archive.zip",
+          "url": "https://developer.download.nvidia.com/compute/cuda/redist/libnvjitlink/windows-x86_64/libnvjitlink-windows-x86_64-13.5.79-archive.zip",
+          "sha256": "2a729f00bcee33e10ed0951d27a1d3da93fab573d3b4a292f8b8fed9628546e2",
+          "size": 317746389,
+          "stripRoot": true
+        },
+        {
+          "id": "cuda-13.5.1-libnvptxcompiler",
+          "name": "libnvptxcompiler-windows-x86_64-13.5.79-archive.zip",
+          "url": "https://developer.download.nvidia.com/compute/cuda/redist/libnvptxcompiler/windows-x86_64/libnvptxcompiler-windows-x86_64-13.5.79-archive.zip",
+          "sha256": "f02f18111ab51bfa08bc93dfcc660989ad58dc7543a34601c45635e410f54498",
+          "size": 48374044,
+          "stripRoot": true
+        },
+        {
+          "id": "cuda-13.5.1-libnvvm",
+          "name": "libnvvm-windows-x86_64-13.5.79-archive.zip",
+          "url": "https://developer.download.nvidia.com/compute/cuda/redist/libnvvm/windows-x86_64/libnvvm-windows-x86_64-13.5.79-archive.zip",
+          "sha256": "b2181535fdbcb91887c3aa12db7d4decbc851b0d0d400b83994dc5dc036fc74b",
+          "size": 65848939,
+          "stripRoot": true
+        }
+      ],
+      "kind": "zip-components",
+      "target": "tools/cuda/13.5.1",
+      "bundled": false,
+      "downloadBytes": 1250669243,
+      "defaultSelected": false
+    },
+    {
+      "id": "cuda12",
+      "name": "CUDA 12.8 编译 / 推理组件",
+      "description": "联网获取 NVIDIA 官方组件，保留 nvcc、头文件与推理运行库。",
+      "assets": [
+        {
+          "id": "cuda-12.8.1-cuda_cccl",
+          "name": "cuda_cccl-windows-x86_64-12.8.90-archive.zip",
+          "url": "https://developer.download.nvidia.com/compute/cuda/redist/cuda_cccl/windows-x86_64/cuda_cccl-windows-x86_64-12.8.90-archive.zip",
+          "sha256": "bd8548fa1ae82f92910bebc3079e14bd58c5a92aa64596d46bd610a478cb39d7",
+          "size": 2911311,
+          "stripRoot": true
+        },
+        {
+          "id": "cuda-12.8.1-cuda_cudart",
+          "name": "cuda_cudart-windows-x86_64-12.8.90-archive.zip",
+          "url": "https://developer.download.nvidia.com/compute/cuda/redist/cuda_cudart/windows-x86_64/cuda_cudart-windows-x86_64-12.8.90-archive.zip",
+          "sha256": "4a39058fd8519444a81cfc7ae055d136f48d1a31ffa41ae255b35b2edd61e13b",
+          "size": 3037735,
+          "stripRoot": true
+        },
+        {
+          "id": "cuda-12.8.1-cuda_nvcc",
+          "name": "cuda_nvcc-windows-x86_64-12.8.93-archive.zip",
+          "url": "https://developer.download.nvidia.com/compute/cuda/redist/cuda_nvcc/windows-x86_64/cuda_nvcc-windows-x86_64-12.8.93-archive.zip",
+          "sha256": "9fdc70b4271ed9aad4d64cd7076a7d96ec36512d074b9995fe638de669197391",
+          "size": 120912792,
+          "stripRoot": true
+        },
+        {
+          "id": "cuda-12.8.1-cuda_nvrtc",
+          "name": "cuda_nvrtc-windows-x86_64-12.8.93-archive.zip",
+          "url": "https://developer.download.nvidia.com/compute/cuda/redist/cuda_nvrtc/windows-x86_64/cuda_nvrtc-windows-x86_64-12.8.93-archive.zip",
+          "sha256": "a63302a077f0248a743a1a7caa7dbd80d0fac56c6cfa9c41fa05fac9b7e5eda5",
+          "size": 305588898,
+          "stripRoot": true
+        },
+        {
+          "id": "cuda-12.8.1-cuda_nvprune",
+          "name": "cuda_nvprune-windows-x86_64-12.8.90-archive.zip",
+          "url": "https://developer.download.nvidia.com/compute/cuda/redist/cuda_nvprune/windows-x86_64/cuda_nvprune-windows-x86_64-12.8.90-archive.zip",
+          "sha256": "90f9f7137a94e41eb5dd005f05298e556f644afa10ba2e59d6421b18af9c116d",
+          "size": 139715,
+          "stripRoot": true
+        },
+        {
+          "id": "cuda-12.8.1-cuda_nvtx",
+          "name": "cuda_nvtx-windows-x86_64-12.8.90-archive.zip",
+          "url": "https://developer.download.nvidia.com/compute/cuda/redist/cuda_nvtx/windows-x86_64/cuda_nvtx-windows-x86_64-12.8.90-archive.zip",
+          "sha256": "38dbd5941537fcb359137f26fe31b4e3528c504cc2a55fa10a9baaf0ff006187",
+          "size": 65837,
+          "stripRoot": true
+        },
+        {
+          "id": "cuda-12.8.1-cuda_profiler_api",
+          "name": "cuda_profiler_api-windows-x86_64-12.8.90-archive.zip",
+          "url": "https://developer.download.nvidia.com/compute/cuda/redist/cuda_profiler_api/windows-x86_64/cuda_profiler_api-windows-x86_64-12.8.90-archive.zip",
+          "sha256": "0a9d628d2582bd58c78ba92827cd9613d62790924cde1178719f677fc03b6ee2",
+          "size": 20222,
+          "stripRoot": true
+        },
+        {
+          "id": "cuda-12.8.1-cuda_cupti",
+          "name": "cuda_cupti-windows-x86_64-12.8.90-archive.zip",
+          "url": "https://developer.download.nvidia.com/compute/cuda/redist/cuda_cupti/windows-x86_64/cuda_cupti-windows-x86_64-12.8.90-archive.zip",
+          "sha256": "8a09eab5412addc6e132a55bac41ebad0141de3b5b6f6eca3028eb9e49a8cdb6",
+          "size": 12661877,
+          "stripRoot": true
+        },
+        {
+          "id": "cuda-12.8.1-libcublas",
+          "name": "libcublas-windows-x86_64-12.8.4.1-archive.zip",
+          "url": "https://developer.download.nvidia.com/compute/cuda/redist/libcublas/windows-x86_64/libcublas-windows-x86_64-12.8.4.1-archive.zip",
+          "sha256": "57a470112cec7e112c95253dde8b3c7184d795dbd92b0bde77a4cb7f8c94c8aa",
+          "size": 563660944,
+          "stripRoot": true
+        },
+        {
+          "id": "cuda-12.8.1-libnvjitlink",
+          "name": "libnvjitlink-windows-x86_64-12.8.93-archive.zip",
+          "url": "https://developer.download.nvidia.com/compute/cuda/redist/libnvjitlink/windows-x86_64/libnvjitlink-windows-x86_64-12.8.93-archive.zip",
+          "sha256": "5680b0a42ddf20f11705ca9c365d002f032ab876d3fe44382eeba633b558ccc0",
+          "size": 257345522,
+          "stripRoot": true
+        }
+      ],
+      "kind": "zip-components",
+      "target": "tools/cuda/12.8.1",
+      "bundled": false,
+      "downloadBytes": 1266344853,
+      "defaultSelected": false
+    },
+    {
+      "id": "rust",
+      "name": "Rust 1.100.1 / Cargo",
+      "description": "联网获取官方编译器、标准库与 Cargo，不安装文档或修改系统 PATH。",
+      "assets": [
+        {
+          "id": "rust-rustc",
+          "name": "rustc-1.100.1-x86_64-pc-windows-msvc.tar.xz",
+          "url": "https://static.rust-lang.org/dist/2026-11-27/rustc-1.100.1-x86_64-pc-windows-msvc.tar.xz",
+          "sha256": "89d7f3846c892f5c025dfbb8b9a0291895cf51c80441b9e9e4a1139b7218ea6c",
+          "size": 0,
+          "rustPackage": "rustc"
+        },
+        {
+          "id": "rust-cargo",
+          "name": "cargo-1.100.1-x86_64-pc-windows-msvc.tar.xz",
+          "url": "https://static.rust-lang.org/dist/2026-11-27/cargo-1.100.1-x86_64-pc-windows-msvc.tar.xz",
+          "sha256": "2b11b1e1838b7a4725d3a1c9a8ada9224725a288a7aefaa2f63a172f2428fc1c",
+          "size": 0,
+          "rustPackage": "cargo"
+        },
+        {
+          "id": "rust-rust-std",
+          "name": "rust-std-1.100.1-x86_64-pc-windows-msvc.tar.xz",
+          "url": "https://static.rust-lang.org/dist/2026-11-27/rust-std-1.100.1-x86_64-pc-windows-msvc.tar.xz",
+          "sha256": "d0c5ef973943cc926f5d57716ffbaec82f94f30557da4607a668ba9b09b922a6",
+          "size": 0,
+          "rustPackage": "rust-std"
+        }
+      ],
+      "kind": "rust-components",
+      "target": "tools/rust/toolchain",
+      "bundled": false,
+      "downloadBytes": 0,
+      "defaultSelected": false
+    },
+    {
+      "id": "msvc",
+      "name": "MSVC Build Tools 2022 (C++)",
+      "description": "微软官方联网静默安装器，已有兼容 C++ 工具链则跳过。",
+      "assets": [
+        {
+          "id": "msvc",
+          "name": "vs_BuildTools.exe",
+          "url": "https://download.visualstudio.microsoft.com/download/pr/818333a1-5ddd-4c7f-90ab-8c5c9d9fe944/83fd908a87523ed6430a7ab69473ff075ee55f04b69d7c6ee0cee1b9a30aa2f0/vs_BuildTools.exe",
+          "size": 4472384,
+          "sha256": "83fd908a87523ed6430a7ab69473ff075ee55f04b69d7c6ee0cee1b9a30aa2f0"
+        }
+      ],
+      "kind": "visual-studio",
+      "target": "tools/msvc-buildtools",
+      "bundled": false,
+      "downloadBytes": 4472384,
+      "defaultSelected": false,
+      "workload": "Microsoft.VisualStudio.Workload.VCTools"
+    },
+    {
+      "id": "vscommunity",
+      "name": "Visual Studio Community 2022 (C++)",
+      "description": "微软官方联网静默安装器，已有兼容 C++ 工具链则跳过。",
+      "assets": [
+        {
+          "id": "vscommunity",
+          "name": "vs_community.exe",
+          "url": "https://download.visualstudio.microsoft.com/download/pr/818333a1-5ddd-4c7f-90ab-8c5c9d9fe944/29b80a458b1bdb9cdb041bcae1cbdcbb257880b561bf39e52a670c8ac7977a3b/vs_community.exe",
+          "size": 4472416,
+          "sha256": "29b80a458b1bdb9cdb041bcae1cbdcbb257880b561bf39e52a670c8ac7977a3b"
+        }
+      ],
+      "kind": "visual-studio",
+      "target": "tools/visual-studio-community",
+      "bundled": false,
+      "downloadBytes": 4472416,
+      "defaultSelected": false,
+      "workload": "Microsoft.VisualStudio.Workload.NativeDesktop"
+    },
+    {
+      "id": "llama-cuda13",
+      "name": "llama.cpp CUDA 13.5",
+      "description": "勾选后联网获取官方 Windows 发行包。",
+      "assets": [
+        {
+          "id": "llama-cuda13",
+          "name": "llama-b13504-bin-win-cuda-13.5-x64.zip",
+          "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13504/llama-b13504-bin-win-cuda-13.5-x64.zip",
+          "sha256": "f4bca873d38ab2526401fc087399d6053eda474a241fdd9f01226f148743ee97",
+          "size": 240398621
+        },
+        {
+          "id": "llama-cudart13",
+          "name": "cudart-llama-bin-win-cuda-13.5-x64.zip",
+          "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13504/cudart-llama-bin-win-cuda-13.5-x64.zip",
+          "sha256": "c2bf4cc202bfbaaa7a0b75f5082457c3811326947bb216059b72839d844e9cba",
+          "size": 426314199
+        }
+      ],
+      "kind": "zip-components",
+      "target": "engines/llama.cpp/cuda13",
+      "bundled": false,
+      "downloadBytes": 666712820,
+      "defaultSelected": false,
+      "engine": true
+    },
+    {
+      "id": "llama-vulkan",
+      "name": "llama.cpp Vulkan",
+      "description": "勾选后联网获取官方 Windows 发行包。",
+      "assets": [
+        {
+          "id": "llama-vulkan",
+          "name": "llama-b13504-bin-win-vulkan-x64.zip",
+          "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13504/llama-b13504-bin-win-vulkan-x64.zip",
+          "sha256": "f3901a2d52d93a5f22b30925da3c676938cd695b7c7534fba349d97ea161a608",
+          "size": 31038366
+        }
+      ],
+      "kind": "zip",
+      "target": "engines/llama.cpp/vulkan",
+      "bundled": false,
+      "downloadBytes": 31038366,
+      "defaultSelected": false,
+      "engine": true
+    },
+    {
+      "id": "powerinfer",
+      "name": "PowerInfer 推理引擎",
+      "description": "可选联网 / 包内安装的 PowerInfer Windows 引擎。只在手动勾选后安装，适用于兼容的 GGUF 模型。",
+      "assets": [
+        {
+          "id": "powerinfer-windows",
+          "name": "powerinfer-windows.zip",
+          "embedded": "powerinfer-windows.zip",
+          "sha256": "df26b38aa02a0e160a1f24bcb1017ddb93d7b0fb61760d81d071d1f5485b14dc",
+          "size": 887754
+        }
+      ],
+      "kind": "zip",
+      "target": "engines/powerinfer",
+      "bundled": true,
+      "downloadBytes": 0,
+      "defaultSelected": false,
+      "engine": true
+    },
+    {
+      "id": "ollama",
+      "name": "Ollama",
+      "description": "勾选后联网获取官方 Windows 发行包。",
+      "assets": [
+        {
+          "id": "ollama",
+          "name": "ollama-windows-amd64.zip",
+          "url": "https://github.com/ollama/ollama/releases/download/v0.40.24/ollama-windows-amd64.zip",
+          "sha256": "facd06d85ff7375a14e8f32a0b32295357a8325500090b7768ab3d3b05dbda7d",
+          "size": 1784363396
+        }
+      ],
+      "kind": "zip",
+      "target": "engines/ollama",
+      "bundled": false,
+      "downloadBytes": 1784363396,
+      "defaultSelected": false,
+      "engine": true
+    },
+    {
+      "id": "koboldcpp",
+      "name": "KoboldCpp",
+      "description": "勾选后联网获取官方 Windows 发行包。",
+      "assets": [
+        {
+          "id": "koboldcpp",
+          "name": "koboldcpp.exe",
+          "url": "https://github.com/LostRuins/koboldcpp/releases/download/v1.126.2/koboldcpp.exe",
+          "sha256": "2307290b5dd7d8a2c37975344627a10af892393c8dcf9a565ebe49b3e4406847",
+          "size": 660626255
+        }
+      ],
+      "kind": "exe-copy",
+      "target": "engines/koboldcpp",
+      "bundled": false,
+      "downloadBytes": 660626255,
+      "defaultSelected": false,
+      "engine": true
+    },
+    {
+      "id": "radiance",
+      "name": "Radiance / Brilliance Windows",
+      "description": "勾选后联网获取官方 Windows 发行包。",
+      "assets": [
+        {
+          "id": "radiance",
+          "name": "Brilliance-2026.12.18-r2-39bbdcf-win64.zip",
+          "url": "https://github.com/adamczhang/Brilliance/releases/download/v2026.12.18-r2/Brilliance-2026.12.18-r2-39bbdcf-win64.zip",
+          "sha256": "6f6d246ee621726dca33999d83112739a26b73ef2b6157729cf924691788fe89",
+          "size": 521985267
+        }
+      ],
+      "kind": "zip",
+      "target": "engines/radiance",
+      "bundled": false,
+      "downloadBytes": 521985267,
+      "defaultSelected": false,
+      "engine": true
+    },
+    {
+      "id": "comfyui",
+      "name": "ComfyUI 画图 / 视频引擎（联网安装）",
+      "description": "不内置；手动勾选后从国内加速源测速下载官方独立环境，支持断点续传、换源与 SHA-256 校验。模型需自行下载。默认 NVIDIA CUDA 12.6，可在软件中改为 AMD / Intel / CPU。",
+      "assets": [],
+      "kind": "comfy-online",
+      "target": "engines/comfyui",
+      "bundled": false,
+      "downloadBytes": 1953377203,
+      "defaultSelected": false,
+      "engine": true
+    },
+    {
+      "id": "amperite",
+      "name": "Amperite（RTX 30 系列）",
+      "description": "面向 RTX 30 / Ampere sm_86 的 Basalt 分支，使用原生 .basalt 模型包。上游暂未发布 Windows 二进制包，需要本机编译。",
+      "assets": [],
+      "kind": "engine-online",
+      "target": "engines/.managed/packages/amperite",
+      "bundled": false,
+      "downloadBytes": 0,
+      "defaultSelected": false,
+      "engine": true
+    },
+    {
+      "id": "basalt-ada",
+      "name": "Basalt Ada（RTX 40 系列）",
+      "description": "面向 RTX 40 / Ada sm_89 的 Basalt 分支；安装完整独立环境，使用 .basalt 模型包。",
+      "assets": [],
+      "kind": "engine-online",
+      "target": "engines/.managed/packages/basalt-ada",
+      "bundled": false,
+      "downloadBytes": 0,
+      "defaultSelected": false,
+      "engine": true
+    },
+    {
+      "id": "seppia",
+      "name": "Seppia",
+      "description": "独立 C++ / CUDA 推理，支持 GGUF、Safetensors 与 EXL3。使用 BUSL-1.1 许可证，商业使用限制请查阅上游许可。",
+      "assets": [],
+      "kind": "engine-online",
+      "target": "engines/.managed/packages/seppia",
+      "bundled": false,
+      "downloadBytes": 0,
+      "defaultSelected": false,
+      "engine": true
+    },
+    {
+      "id": "polystrata",
+      "name": "PolyStrata",
+      "description": "安装 strata-poly 原生引擎及其配套服务端；使用 GGUF，模型架构和分词器须受上游支持。",
+      "assets": [],
+      "kind": "engine-online",
+      "target": "engines/.managed/packages/polystrata",
+      "bundled": false,
+      "downloadBytes": 0,
+      "defaultSelected": false,
+      "engine": true
+    },
+    {
+      "id": "magnitude",
+      "name": "Magnitude",
+      "description": "安装官方 CLI 完整包。首次安装后在引擎设置启动服务、扫描模型目录并选择服务模型；由 Magnitude 原生调度 GPU / 内存缓存。",
+      "assets": [],
+      "kind": "engine-online",
+      "target": "engines/.managed/packages/magnitude",
+      "bundled": false,
+      "downloadBytes": 0,
+      "defaultSelected": false,
+      "engine": true
+    },
+    {
+      "id": "qengine",
+      "name": "QEngine",
+      "description": "安装官方便携包和独立 Python 环境；需要 QEngine 已转换的模型目录，不直接使用普通 GGUF 或 Basalt 权重。",
+      "assets": [],
+      "kind": "engine-online",
+      "target": "engines/.managed/packages/qengine",
+      "bundled": false,
+      "downloadBytes": 0,
+      "defaultSelected": false,
+      "engine": true
+    },
+    {
+      "id": "ninfer",
+      "name": "NInfer",
+      "description": "上游仅提供 Linux 构建流程，使用 .ninfer 模型。Windows 客户端可连接已部署的 WSL / Linux 服务。",
+      "assets": [],
+      "kind": "engine-external",
+      "target": "engines/.managed/packages/ninfer",
+      "bundled": false,
+      "downloadBytes": 0,
+      "defaultSelected": false,
+      "engine": true,
+      "unavailableReason": "上游没有 Windows 安装包；请先在 WSL / Linux 部署，再连接服务。"
+    }
+  ],
+  "requiredAssets": [
+    {
+      "id": "host-toolchain-fix",
+      "name": "host-toolchain-fix.zip",
+      "embedded": "host-toolchain-fix.zip",
+      "sha256": "f0aeb9acaf373c8a2c7cd2659b6d480473876784a9e934e909fc37d03e1013cb",
+      "size": 1923,
+      "target": "host/server",
+      "requires": "BasaltLauncher.exe"
+    },
+    {
+      "id": "host-engine-ui-fix",
+      "name": "host-engine-ui-fix.zip",
+      "embedded": "host-engine-ui-fix.zip",
+      "sha256": "99d4b04c38205967a5e5b8d5b55e9bb87d93c0b5af559f0198e439beaf3d7dff",
+      "size": 3993364,
+      "target": "host",
+      "requires": "BasaltLauncher.exe"
+    }
+  ]
+}

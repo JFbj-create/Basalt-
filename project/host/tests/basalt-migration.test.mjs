@@ -1,0 +1,21 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, writeFileSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { spawnSync } from 'node:child_process';
+test('legacy chats import once with token counts, reasoning, mode and context preserved', t => {
+  const root=mkdtempSync(join(tmpdir(),'basalt-migration-')), profile=join(root,'profile'), config=join(root,'config.json');
+  t.after(()=>rmSync(root,{recursive:true,force:true}));
+  const legacy={settings:{api_key:'test-key'},chats:[{id:'legacy_1',title:'旧聊天',created:1797649582,updated:1797655796,last_context:400,options:{mode:'auto',effort:'low'},messages:[{role:'user',content:'你好'},{role:'assistant',content:'好',thinking:'思考',tokens:12,stats:'prompt 25 · 39.5 tok/s'}]}]};
+  writeFileSync(config,JSON.stringify(legacy));const original=readFileSync(config,'utf8');
+  const env={...process.env,BASALT_PROFILE:profile,BASALT_CONFIG:config};
+  for(const key of Object.keys(env))if(key.startsWith('STRATA_'))delete env[key];
+  const run=()=>{const r=spawnSync(process.execPath,['--input-type=module','-e',`await import(${JSON.stringify(new URL('../server/basalt-bootstrap.mjs',import.meta.url).href)});console.log(process.env.STRATA_DESKTOP_DATA_DIR)`],{env,encoding:'utf8',windowsHide:true});assert.equal(r.status,0,r.stderr);assert.equal(r.stdout.trim(),profile);};
+  run();
+  const file=join(profile,'data/chats/legacy_1.json'),saved=readFileSync(file,'utf8'),chat=JSON.parse(saved).session;
+  assert.equal(chat.messages[1].tokens,12);assert.equal(chat.messages[1].inputTokens,25);assert.equal(chat.messages[1].tps,39.5);assert.equal(chat.messages[1].reasoning,'思考');assert.equal(chat.messages[1].contextUsed,400);assert.equal(chat.preferences.mode,'bypass');assert.equal(chat.preferences.thinking,'Low');
+  assert.equal(JSON.parse(readFileSync(join(profile,'data/state.json'),'utf8')).serving.apiKey,'test-key');
+  assert.equal(readFileSync(config,'utf8'),original);assert.equal(readFileSync(join(profile,'data/basalt-before-import.json'),'utf8'),original);
+  run();assert.equal(readFileSync(file,'utf8'),saved);assert.equal(readdirSync(join(profile,'data/chats')).length,1);
+});

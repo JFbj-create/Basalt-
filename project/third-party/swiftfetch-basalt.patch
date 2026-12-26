@@ -1,0 +1,234 @@
+diff --git a/src/speed_engine.rs b/src/speed_engine.rs
+index ea2cdf9..6c815b8 100644
+--- a/src/speed_engine.rs
++++ b/src/speed_engine.rs
+@@ -31,7 +31,7 @@ use crate::modules::*;
+ 
+ /// ★ 极限优化 (2026-09-11): 128 → 256, 对齐 dynamic_engine MAX_CONNS
+ pub const MAX_CONNECTIONS_PER_HOST: u32 = 256;
+-pub const DEFAULT_CONNECTIONS: u32 = 32;
++pub const DEFAULT_CONNECTIONS: u32 = 128;
+ pub const TIMEOUT_CONNECT: u64 = 10;
+ pub const TIMEOUT_READ: u64 = 180;
+ pub const TIMEOUT_REQUEST: u64 = 300;
+@@ -140,6 +140,11 @@ impl DownloadConfig {
+ 
+     pub fn calc_http_connections(mode: NetworkMode, user_specified: Option<u32>) -> u32 {
+         use NetworkMode::*;
++        // Basalt's explicit connection setting survives automatic network classification.
++        // Runtime congestion control still backs off on server throttling.
++        if let Some(connections) = user_specified {
++            return connections.clamp(4, MAX_CONNECTIONS_PER_HOST);
++        }
+         match mode {
+             FiveG => {
+                 let val = user_specified.unwrap_or(FIVEG_HTTP_MAX_CONNS);
+@@ -489,7 +494,7 @@ impl HybridChunkManager {
+             }
+             if b.assigned_workers.load(Ordering::Relaxed) == 0 {
+                 let dl = b.downloaded();
+-                if dl == 0 {
++                if dl < b.size {
+                     b.assigned_workers.fetch_add(1, Ordering::Relaxed);
+                     if b.start_time.read().is_none() {
+                         *b.start_time.write() = Some(Instant::now());
+@@ -797,6 +802,7 @@ pub fn build_reqwest_client(
+     is_2_5g: bool,
+ ) -> Result<reqwest::Client> {
+     let mut builder = reqwest::Client::builder()
++        .user_agent("BasaltLauncher-model-market")
+         .connect_timeout(cfg.timeout_connect)
+         .read_timeout(cfg.timeout_read)
+         .timeout(cfg.timeout_request)
+@@ -894,6 +900,13 @@ impl SwiftFetch {
+         }
+         let resp = req.send().await
+             .with_context(|| "Probe GET Range 请求失败")?;
++        let resp = resp.error_for_status()
++            .with_context(|| "下载来源拒绝前置探测，请检查访问权限或切换来源")?;
++        if resp.headers().get(reqwest::header::CONTENT_TYPE)
++            .and_then(|v| v.to_str().ok())
++            .is_some_and(|v| v.to_ascii_lowercase().contains("text/html")) {
++            anyhow::bail!("下载来源返回网页而非文件，请检查链接或站点授权");
++        }
+         let latency = start.elapsed().as_millis();
+         let final_url = resp.url().to_string();
+ 
+@@ -1035,6 +1048,9 @@ impl SwiftFetch {
+             ).await;
+         }
+ 
++        if std::env::var_os("SF_SAFE_HTTP").is_some() {
++            return self.basalt_http_ranges(client, probe, output, on_progress, start_instant).await;
++        }
+         let base_chunk_size = self.config.calc_base_chunk_size_v3(file_size);
+         let mgr = HybridChunkManager::new(file_size, base_chunk_size);
+ 
+@@ -1183,9 +1199,8 @@ impl SwiftFetch {
+                     let _ = Self::save_resume(&progress_output, &rf);
+                 }
+ 
+-                let state = if progress >= 100.0 - f64::EPSILON {
+-                    "completed".to_string()
+-                } else { "running".to_string() };
++                // Only the final flush may announce completion to the CLI.
++                let state = "running".to_string();
+ 
+                 progress_on_prog(ProgressInfo {
+                     task: progress_task_id.clone(),
+@@ -1310,6 +1325,18 @@ impl SwiftFetch {
+                                     break;
+                                 }
+                             }
++                            // downloaded_atomic is a contiguous prefix, not the
++                            // furthest offset written by an out-of-order worker.
++                            let mut ranges: Vec<_> = subs.iter().filter(|s| s.completed)
++                                .map(|s| (s.start, s.end)).collect();
++                            ranges.sort_unstable();
++                            let mut frontier = base_arc.start + base_arc.downloaded();
++                            for (start, end) in ranges {
++                                if start > frontier { break; }
++                                frontier = frontier.max(end + 1);
++                            }
++                            base_arc.downloaded_atomic.fetch_max(
++                                frontier.saturating_sub(base_arc.start).min(base_arc.size), Ordering::Relaxed);
+                         }
+                         None => {
+                             if let Some((b, _dl)) = &whole_base_opt {
+@@ -1415,6 +1442,96 @@ impl SwiftFetch {
+         })
+     }
+ 
++    // The Basalt HTTP-only integration uses non-overlapping fixed ranges. A
++    // checkpoint records only fully flushed ranges, so pause/resume cannot skip holes.
++    async fn basalt_http_ranges<F>(&self, client:reqwest::Client, probe:ProbeResult,
++        output:PathBuf, progress:Arc<F>, started:Instant) -> Result<DownloadResult>
++    where F:Fn(ProgressInfo)+Send+Sync+'static {
++        let size=probe.file_size;
++        // Larger ranges reduce request/lock/checkpoint overhead for multi-GB
++        // model weights. Keep an upper bound to limit per-connection buffering.
++        let chunk_size=self.config.base_chunk_size.unwrap_or_else(|| if size>=8*1024*1024*1024 {16*1024*1024} else if size>=1024*1024*1024 {8*1024*1024} else {4*1024*1024}).clamp(4*1024*1024,16*1024*1024);
++        let count=size.div_ceil(chunk_size) as usize;
++        let checkpoint=Self::resume_path(&output);
++        let mut completed=vec![false;count];
++        if self.config.resume_enabled && std::fs::metadata(&output).map(|m|m.len()==size).unwrap_or(false) {
++            if let Ok(raw)=std::fs::read(&checkpoint) {
++                if let Ok(v)=serde_json::from_slice::<serde_json::Value>(&raw) {
++                    if v["format"]=="basalt-fixed-v2" && v["size"].as_u64()==Some(size) && v["chunk_size"].as_u64()==Some(chunk_size) {
++                        if let Some(ids)=v["completed"].as_array() {
++                            for id in ids { if let Some(i)=id.as_u64(){if (i as usize)<count{completed[i as usize]=true;}} }
++                        }
++                    }
++                }
++            }
++        }
++        let mut out=OpenOptions::new().create(true).read(true).write(true).open(&output).await?;
++        out.set_len(size).await?;
++        let file=Arc::new(tokio::sync::Mutex::new(out));
++        let completed=Arc::new(PMutex::new(completed));
++        let downloaded=Arc::new(AtomicU64::new(completed.lock().iter().enumerate().filter(|(_,v)|**v).map(|(i,_)|(size-i as u64*chunk_size).min(chunk_size)).sum()));
++        let active=Arc::new(AtomicU64::new(0));
++        let stop=Arc::new(std::sync::atomic::AtomicBool::new(false));
++        let task="basalt-http".to_string();
++        let report={let completed=completed.clone();let downloaded=downloaded.clone();let active=active.clone();let stop=stop.clone();let progress=progress.clone();let checkpoint=checkpoint.clone();let task=task.clone();let resume=self.config.resume_enabled;let file=file.clone();
++            tokio::spawn(async move {
++                let mut previous=downloaded.load(Ordering::Relaxed);let mut at=Instant::now();let mut last_checkpoint=Instant::now();
++                loop {
++                    let current=downloaded.load(Ordering::Relaxed);
++                    let elapsed=at.elapsed().as_secs_f64().max(0.001);
++                    let speed=(current.saturating_sub(previous) as f64/elapsed) as u64;previous=current;at=Instant::now();
++                    if resume && (last_checkpoint.elapsed()>=Duration::from_secs(5) || stop.load(Ordering::Relaxed)) {
++                        // Sync completed ranges once at the checkpoint boundary,
++                        // rather than forcing a flush for every range. The
++                        // checkpoint can then never claim data that wasn't synced.
++                        let _=file.lock().await.sync_data().await;
++                        let ids:Vec<usize>=completed.lock().iter().enumerate().filter(|(_,v)|**v).map(|(i,_)|i).collect();
++                        let value=serde_json::json!({"format":"basalt-fixed-v2","size":size,"chunk_size":chunk_size,"completed":ids});
++                        let _=std::fs::write(&checkpoint,value.to_string());
++                        last_checkpoint=Instant::now();
++                    }
++                    progress(ProgressInfo{task:task.clone(),progress:100.0*current as f64/size as f64,downloaded:current,total:size,speed_bps:speed,eta_sec:if speed>0{Some(size.saturating_sub(current)/speed)}else{None},active_conns:active.load(Ordering::Relaxed) as u32,slow_bases:0,state:"running".into()});
++                    if stop.load(Ordering::Relaxed){break;}
++                    tokio::time::sleep(Duration::from_millis(500)).await;
++                }
++            })};
++        let jobs:Vec<usize>=completed.lock().iter().enumerate().filter(|(_,v)|!**v).map(|(i,_)|i).collect();
++        let headers=Self::build_headers(&self.config,&[]);
++        let connections=self.config.connections.clamp(1,256) as usize;
++        let results=futures_util::stream::iter(jobs).map(|id|{
++            let client=client.clone();let headers=headers.clone();let url=probe.final_url.clone();let file=file.clone();let completed=completed.clone();let downloaded=downloaded.clone();let active=active.clone();
++            async move {
++                let start=id as u64*chunk_size;let end=(start+chunk_size).min(size)-1;let expected=end-start+1;
++                active.fetch_add(1,Ordering::Relaxed);
++                let result=async {
++                    let mut last=None;
++                    for attempt in 0..3 {
++                        let attempt_result:Result<()>=async {
++                            let response=client.get(&url).headers(headers.clone()).header(reqwest::header::RANGE,format!("bytes={}-{}",start,end)).send().await?;
++                            if response.status()!=reqwest::StatusCode::PARTIAL_CONTENT {return Err(anyhow!("分段请求返回 {}",response.status()));}
++                            if response.headers().get(reqwest::header::CONTENT_RANGE).and_then(|v|v.to_str().ok())!=Some(format!("bytes {}-{}/{}",start,end,size).as_str()) {return Err(anyhow!("分段响应区间不匹配"));}
++                            let bytes=response.bytes().await?;
++                            if bytes.len() as u64!=expected{return Err(anyhow!("分段响应长度不匹配"));}
++                            {let mut out=file.lock().await;out.seek(std::io::SeekFrom::Start(start)).await?;out.write_all(&bytes).await?;}
++                            completed.lock()[id]=true;downloaded.fetch_add(expected,Ordering::Relaxed);Ok(())
++                        }.await;
++                        match attempt_result {Ok(())=>return Ok(()),Err(e)=>last=Some(e)}
++                        tokio::time::sleep(Duration::from_millis(500*(attempt+1))).await;
++                    }
++                    Err(last.unwrap_or_else(||anyhow!("分段下载失败")))
++                }.await;
++                active.fetch_sub(1,Ordering::Relaxed);result
++            }
++        }).buffer_unordered(connections).collect::<Vec<Result<()>>>().await;
++        stop.store(true,Ordering::Relaxed);let _=report.await;
++        file.lock().await.sync_all().await?;
++        for result in results{result?;}
++        if self.config.resume_enabled {let _=std::fs::remove_file(&checkpoint);}
++        let elapsed=started.elapsed();
++        progress(ProgressInfo{task,progress:100.0,downloaded:size,total:size,speed_bps:0,eta_sec:Some(0),active_conns:0,slow_bases:0,state:"completed".into()});
++        Ok(DownloadResult{success:true,message:"下载完成".into(),output_path:output,file_size:size,elapsed_ms:elapsed.as_millis(),avg_speed_bps:(size as f64/elapsed.as_secs_f64().max(0.001)) as u64})
++    }
++
+     async fn stream_unknown_size<F>(
+         &self,
+         client: &reqwest::Client,
+@@ -1555,6 +1672,14 @@ async fn download_subchunk(
+     }
+ 
+     let expected = end - start + 1;
++    if status != reqwest::StatusCode::PARTIAL_CONTENT {
++        return Err(anyhow!("下载来源未遵守分段请求: {}", status));
++    }
++    let content_range = resp.headers().get(reqwest::header::CONTENT_RANGE)
++        .and_then(|v| v.to_str().ok()).unwrap_or("");
++    if !content_range.starts_with(&format!("bytes {}-{}/", start, end)) {
++        return Err(anyhow!("下载来源返回了错误的文件区间"));
++    }
+ 
+     // ★ 流式写入: 一次性 seek 到分片起点, 然后边读边写, 不再预分配整个分片到内存
+     //   (避免 16-32MB 大分片 × 48 worker = 1.5GB 内存峰值, 显著提升稳定性)
+@@ -1571,6 +1696,7 @@ async fn download_subchunk(
+             Ok(Some(Ok(bytes))) => {
+                 consecutive_timeouts = 0;
+                 let chunk_len = bytes.len() as u64;
++                if bytes_read + chunk_len > expected { return Err(anyhow!("下载分段超出请求范围")); }
+                 // 边读边写 (流式落盘): 拿到锁就 seek + write, 写完立即释放
+                 {
+                     let mut f_guard = file.lock().await;
+@@ -1589,6 +1715,7 @@ async fn download_subchunk(
+                 let new_rel = (write_offset - base_start);
+                 let mut prev = base.downloaded_atomic.load(Ordering::Relaxed);
+                 loop {
++                    if start > base_start + prev { break; }
+                     let new_dl = prev.max(new_rel);
+                     match base.downloaded_atomic.compare_exchange_weak(
+                         prev, new_dl, Ordering::Relaxed, Ordering::Relaxed,
+@@ -1613,7 +1740,7 @@ async fn download_subchunk(
+     }
+ 
+     if bytes_read != expected {
+-        tracing::debug!("分片字节不匹配: expected {}, got {}", expected, bytes_read);
++        return Err(anyhow!("分片字节不匹配: expected {}, got {}", expected, bytes_read));
+     }
+ 
+     Ok(bytes_read)

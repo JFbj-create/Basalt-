@@ -1,0 +1,78 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Basalt",
+  "identifier": "local.basalt.launcher",
+  "build": {
+    "beforeBuildCommand": "",
+    "frontendDist": "empty-dist"
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [],
+    "security": {
+      "csp": null,
+      "dangerousDisableAssetCspModification": false
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "nsis"
+    ],
+    "icon": [
+      "icons/icon.png",
+      "icons/icon.ico"
+    ],
+    "category": "DeveloperTool",
+    "shortDescription": "Basalt 本地 AI 客户端",
+    "longDescription": "基于 Strata MIT 源码的桌面客户端，使用 Basalt 推理引擎。",
+    "resources": {
+      "../../host/dist/": "host/dist/",
+      "../../host/server/": "host/server/",
+      "../../host/package.json": "host/package.json",
+      "../../node/": "node/",
+      "../../harness/": "harness/",
+      "../../LICENSE": "LICENSE-Strata.txt",
+      "../../engines/strata/": "engines/strata/",
+      "../../engines/llama.cpp/": "engines/llama.cpp/",
+      "icons/icon.ico": "Basalt-0.2.45.ico"
+    },
+    "linux": {
+      "appimage": {
+        "bundleMediaFramework": true
+      }
+    },
+    "macOS": {
+      "minimumSystemVersion": "15.0",
+      "entitlements": "entitlements.plist"
+    },
+    "createUpdaterArtifacts": true,
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "template": "nsis/installer.nsi",
+        "headerImage": "nsis/header.bmp",
+        "sidebarImage": "nsis/sidebar.bmp",
+        "installerIcon": "icons/icon.ico",
+        "compression": "zlib",
+        "languages": [
+          "SimpChinese",
+          "English"
+        ]
+      }
+    },
+    "publisher": "Basalt",
+    "homepage": "https://github.com/JFbj-create/Basalt-"
+  },
+  "plugins": {
+    "updater": {
+      "endpoints": [
+        "https://gh-proxy.com/https://github.com/JFbj-create/Basalt-/releases/latest/download/latest.json",
+        "https://github.com/JFbj-create/Basalt-/releases/latest/download/latest.json"
+      ],
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDA4NDZEQjEyRTI2QzZGQ0IKUldUTGIyemlFdHRHQ0lydG1aQy80M0FKSTB2UGpoMDR3Q25MSDQzNXlXNCtuS2dBRWl3Z2YvRmQK"
+    }
+  },
+  "version": "0.2.45",
+  "mainBinaryName": "BasaltLauncher"
+}

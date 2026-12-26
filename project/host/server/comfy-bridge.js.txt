@@ -1,0 +1,34 @@
+import { app } from '../../scripts/app.js';
+
+const parentOrigin = __BASALT_PARENT_ORIGIN__;
+const reply = (type, detail = {}, requestId) => {
+  if (window.parent !== window) window.parent.postMessage({ source: 'basalt-comfy', type, detail, requestId }, parentOrigin);
+};
+app.registerExtension({
+  name: 'Basalt.WorkflowBridge',
+  async setup() {
+    try {
+      await app.ui.settings.setSettingValue('Comfy.Locale', 'zh');
+    } catch { /* Older official frontends can still run and export workflows. */ }
+    window.addEventListener('message', async event => {
+      if (event.origin !== parentOrigin || event.source !== window.parent || event.data?.source !== 'basalt-host') return;
+      const { type, document, requestId, theme } = event.data;
+      try {
+        if (type === 'load') {
+          if (theme) {
+            try { await app.ui.settings.setSettingValue('Comfy.ColorPalette', theme === 'dark' ? 'dark' : 'light'); } catch {}
+          }
+          const graph = document?.nodes ? document : document?.workflow;
+          if (graph) await app.loadGraphData(graph);
+          else await app.loadApiJson(document?.prompt || document, 'Basalt');
+          reply('loaded', {}, requestId);
+        }
+        if (type === 'export') {
+          const result = await app.graphToPrompt();
+          reply('export', { workflow: result.workflow, prompt: result.output }, requestId);
+        }
+      } catch (e) { reply('error', { message: e.message || String(e) }, requestId); }
+    });
+    reply('ready');
+  },
+});

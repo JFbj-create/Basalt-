@@ -1,0 +1,378 @@
+{
+  "schema": 1,
+  "version": "0.2.45",
+  "assets": [
+    {
+      "id": "llama-cuda13",
+      "target": "llama.cpp/cuda13",
+      "version": "b13504",
+      "name": "llama-b13504-bin-win-cuda-13.5-x64.zip",
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13504/llama-b13504-bin-win-cuda-13.5-x64.zip",
+      "size": 240398621,
+      "sha256": "f4bca873d38ab2526401fc087399d6053eda474a241fdd9f01226f148743ee97"
+    },
+    {
+      "id": "llama-cudart13",
+      "target": "llama.cpp/cuda13",
+      "version": "b13504",
+      "name": "cudart-llama-bin-win-cuda-13.5-x64.zip",
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13504/cudart-llama-bin-win-cuda-13.5-x64.zip",
+      "size": 426314199,
+      "sha256": "c2bf4cc202bfbaaa7a0b75f5082457c3811326947bb216059b72839d844e9cba"
+    },
+    {
+      "id": "llama-vulkan",
+      "target": "llama.cpp/vulkan",
+      "version": "b13504",
+      "name": "llama-b13504-bin-win-vulkan-x64.zip",
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13504/llama-b13504-bin-win-vulkan-x64.zip",
+      "size": 31038366,
+      "sha256": "f3901a2d52d93a5f22b30925da3c676938cd695b7c7534fba349d97ea161a608"
+    },
+    {
+      "id": "ollama",
+      "target": "ollama",
+      "version": "v0.40.24",
+      "name": "ollama-windows-amd64.zip",
+      "url": "https://github.com/ollama/ollama/releases/download/v0.40.24/ollama-windows-amd64.zip",
+      "size": 1784363396,
+      "sha256": "facd06d85ff7375a14e8f32a0b32295357a8325500090b7768ab3d3b05dbda7d"
+    },
+    {
+      "id": "koboldcpp",
+      "target": "koboldcpp",
+      "version": "v1.126.2",
+      "name": "koboldcpp.exe",
+      "url": "https://github.com/LostRuins/koboldcpp/releases/download/v1.126.2/koboldcpp.exe",
+      "size": 660626255,
+      "sha256": "2307290b5dd7d8a2c37975344627a10af892393c8dcf9a565ebe49b3e4406847"
+    },
+    {
+      "id": "radiance",
+      "target": "radiance",
+      "version": "v2026.12.18-r2",
+      "name": "Brilliance-2026.12.18-r2-39bbdcf-win64.zip",
+      "url": "https://github.com/adamczhang/Brilliance/releases/download/v2026.12.18-r2/Brilliance-2026.12.18-r2-39bbdcf-win64.zip",
+      "size": 521985267,
+      "sha256": "6f6d246ee621726dca33999d83112739a26b73ef2b6157729cf924691788fe89"
+    },
+    {
+      "id": "powershell",
+      "target": "../tools/powershell/7.6.6",
+      "version": "v7.6.6",
+      "name": "PowerShell-7.6.6-win-x64.zip",
+      "url": "https://github.com/PowerShell/PowerShell/releases/download/v7.6.6/PowerShell-7.6.6-win-x64.zip",
+      "size": 106328873,
+      "sha256": "02fe458be20493fbdf43f61ea20610b811ee6c738ab1676c61b9cfcd1a33c860"
+    },
+    {
+      "id": "cuda-13.5.1-cccl",
+      "version": "13.3.5.0.6",
+      "name": "cccl-windows-x86_64-13.3.5.0.6-archive.zip",
+      "url": "https://developer.download.nvidia.com/compute/cuda/redist/cccl/windows-x86_64/cccl-windows-x86_64-13.3.5.0.6-archive.zip",
+      "size": 4220625,
+      "sha256": "33b31a28db58aff9bd0a60a53e8424086b65da0684dade8f3c81ff2ff6f6a563",
+      "target": "../tools/cuda/13.5.1",
+      "stripRoot": true
+    },
+    {
+      "id": "cuda-13.5.1-cuda_crt",
+      "version": "13.5.79",
+      "name": "cuda_crt-windows-x86_64-13.5.79-archive.zip",
+      "url": "https://developer.download.nvidia.com/compute/cuda/redist/cuda_crt/windows-x86_64/cuda_crt-windows-x86_64-13.5.79-archive.zip",
+      "size": 177779,
+      "sha256": "e4e5bd6e8cdacc935e85c82c26fca462cbfdd13eb73b6b4928e96c3f1cadcde9",
+      "target": "../tools/cuda/13.5.1",
+      "stripRoot": true
+    },
+    {
+      "id": "cuda-13.5.1-cuda_cudart",
+      "version": "13.5.76",
+      "name": "cuda_cudart-windows-x86_64-13.5.76-archive.zip",
+      "url": "https://developer.download.nvidia.com/compute/cuda/redist/cuda_cudart/windows-x86_64/cuda_cudart-windows-x86_64-13.5.76-archive.zip",
+      "size": 2803482,
+      "sha256": "63e35198e7eb0a07d109dd57806eeadc35df4234b18a0005e95243268a6309fa",
+      "target": "../tools/cuda/13.5.1",
+      "stripRoot": true
+    },
+    {
+      "id": "cuda-13.5.1-cuda_nvcc",
+      "version": "13.5.79",
+      "name": "cuda_nvcc-windows-x86_64-13.5.79-archive.zip",
+      "url": "https://developer.download.nvidia.com/compute/cuda/redist/cuda_nvcc/windows-x86_64/cuda_nvcc-windows-x86_64-13.5.79-archive.zip",
+      "size": 35595287,
+      "sha256": "e65a7099659847ab60ab585a476a9650de67b5a62db1c54a29e628f171073090",
+      "target": "../tools/cuda/13.5.1",
+      "stripRoot": true
+    },
+    {
+      "id": "cuda-13.5.1-cuda_nvrtc",
+      "version": "13.5.79",
+      "name": "cuda_nvrtc-windows-x86_64-13.5.79-archive.zip",
+      "url": "https://developer.download.nvidia.com/compute/cuda/redist/cuda_nvrtc/windows-x86_64/cuda_nvrtc-windows-x86_64-13.5.79-archive.zip",
+      "size": 363170893,
+      "sha256": "0cba2291b38b84a7ef9b848ef55a31505694ad5df34391867cd5105d50c0c910",
+      "target": "../tools/cuda/13.5.1",
+      "stripRoot": true
+    },
+    {
+      "id": "cuda-13.5.1-cuda_nvprune",
+      "version": "13.5.76",
+      "name": "cuda_nvprune-windows-x86_64-13.5.76-archive.zip",
+      "url": "https://developer.download.nvidia.com/compute/cuda/redist/cuda_nvprune/windows-x86_64/cuda_nvprune-windows-x86_64-13.5.76-archive.zip",
+      "size": 11187241,
+      "sha256": "99c962562e2a3c758f591655a75c0d4d36355f326ef456be6f564df93cc0410c",
+      "target": "../tools/cuda/13.5.1",
+      "stripRoot": true
+    },
+    {
+      "id": "cuda-13.5.1-cuda_nvtx",
+      "version": "13.5.76",
+      "name": "cuda_nvtx-windows-x86_64-13.5.76-archive.zip",
+      "url": "https://developer.download.nvidia.com/compute/cuda/redist/cuda_nvtx/windows-x86_64/cuda_nvtx-windows-x86_64-13.5.76-archive.zip",
+      "size": 202207,
+      "sha256": "e2169e92504d1cbd5714dbbce6811cd012dcfe8e37e8ad40da3bc69044ffa694",
+      "target": "../tools/cuda/13.5.1",
+      "stripRoot": true
+    },
+    {
+      "id": "cuda-13.5.1-cuda_profiler_api",
+      "version": "13.5.76",
+      "name": "cuda_profiler_api-windows-x86_64-13.5.76-archive.zip",
+      "url": "https://developer.download.nvidia.com/compute/cuda/redist/cuda_profiler_api/windows-x86_64/cuda_profiler_api-windows-x86_64-13.5.76-archive.zip",
+      "size": 26348,
+      "sha256": "c7eeb37aa10774bc47806fc9f269e3791bda0c633d8698d0c802e423ac40c87e",
+      "target": "../tools/cuda/13.5.1",
+      "stripRoot": true
+    },
+    {
+      "id": "cuda-13.5.1-cuda_cupti",
+      "version": "13.5.76",
+      "name": "cuda_cupti-windows-x86_64-13.5.76-archive.zip",
+      "url": "https://developer.download.nvidia.com/compute/cuda/redist/cuda_cupti/windows-x86_64/cuda_cupti-windows-x86_64-13.5.76-archive.zip",
+      "size": 18481744,
+      "sha256": "0dfacffb56eb44a316f9ca30c78a7d018806e19f356f8f4940ba867cb586eea8",
+      "target": "../tools/cuda/13.5.1",
+      "stripRoot": true
+    },
+    {
+      "id": "cuda-13.5.1-libcublas",
+      "version": "13.11.0.59",
+      "name": "libcublas-windows-x86_64-13.11.0.59-archive.zip",
+      "url": "https://developer.download.nvidia.com/compute/cuda/redist/libcublas/windows-x86_64/libcublas-windows-x86_64-13.11.0.59-archive.zip",
+      "size": 382834265,
+      "sha256": "4519f1f5e6db7659b2b586cdfbdffa27a1f67366b47f62adbf31a41b8c088ee8",
+      "target": "../tools/cuda/13.5.1",
+      "stripRoot": true
+    },
+    {
+      "id": "cuda-13.5.1-libnvjitlink",
+      "version": "13.5.79",
+      "name": "libnvjitlink-windows-x86_64-13.5.79-archive.zip",
+      "url": "https://developer.download.nvidia.com/compute/cuda/redist/libnvjitlink/windows-x86_64/libnvjitlink-windows-x86_64-13.5.79-archive.zip",
+      "size": 317746389,
+      "sha256": "2a729f00bcee33e10ed0951d27a1d3da93fab573d3b4a292f8b8fed9628546e2",
+      "target": "../tools/cuda/13.5.1",
+      "stripRoot": true
+    },
+    {
+      "id": "cuda-13.5.1-libnvptxcompiler",
+      "version": "13.5.79",
+      "name": "libnvptxcompiler-windows-x86_64-13.5.79-archive.zip",
+      "url": "https://developer.download.nvidia.com/compute/cuda/redist/libnvptxcompiler/windows-x86_64/libnvptxcompiler-windows-x86_64-13.5.79-archive.zip",
+      "size": 48374044,
+      "sha256": "f02f18111ab51bfa08bc93dfcc660989ad58dc7543a34601c45635e410f54498",
+      "target": "../tools/cuda/13.5.1",
+      "stripRoot": true
+    },
+    {
+      "id": "cuda-13.5.1-libnvvm",
+      "version": "13.5.79",
+      "name": "libnvvm-windows-x86_64-13.5.79-archive.zip",
+      "url": "https://developer.download.nvidia.com/compute/cuda/redist/libnvvm/windows-x86_64/libnvvm-windows-x86_64-13.5.79-archive.zip",
+      "size": 65848939,
+      "sha256": "b2181535fdbcb91887c3aa12db7d4decbc851b0d0d400b83994dc5dc036fc74b",
+      "target": "../tools/cuda/13.5.1",
+      "stripRoot": true
+    },
+    {
+      "id": "cuda-12.8.1-cuda_cccl",
+      "version": "12.8.90",
+      "name": "cuda_cccl-windows-x86_64-12.8.90-archive.zip",
+      "url": "https://developer.download.nvidia.com/compute/cuda/redist/cuda_cccl/windows-x86_64/cuda_cccl-windows-x86_64-12.8.90-archive.zip",
+      "size": 2911311,
+      "sha256": "bd8548fa1ae82f92910bebc3079e14bd58c5a92aa64596d46bd610a478cb39d7",
+      "target": "../tools/cuda/12.8.1",
+      "stripRoot": true
+    },
+    {
+      "id": "cuda-12.8.1-cuda_cudart",
+      "version": "12.8.90",
+      "name": "cuda_cudart-windows-x86_64-12.8.90-archive.zip",
+      "url": "https://developer.download.nvidia.com/compute/cuda/redist/cuda_cudart/windows-x86_64/cuda_cudart-windows-x86_64-12.8.90-archive.zip",
+      "size": 3037735,
+      "sha256": "4a39058fd8519444a81cfc7ae055d136f48d1a31ffa41ae255b35b2edd61e13b",
+      "target": "../tools/cuda/12.8.1",
+      "stripRoot": true
+    },
+    {
+      "id": "cuda-12.8.1-cuda_nvcc",
+      "version": "12.8.93",
+      "name": "cuda_nvcc-windows-x86_64-12.8.93-archive.zip",
+      "url": "https://developer.download.nvidia.com/compute/cuda/redist/cuda_nvcc/windows-x86_64/cuda_nvcc-windows-x86_64-12.8.93-archive.zip",
+      "size": 120912792,
+      "sha256": "9fdc70b4271ed9aad4d64cd7076a7d96ec36512d074b9995fe638de669197391",
+      "target": "../tools/cuda/12.8.1",
+      "stripRoot": true
+    },
+    {
+      "id": "cuda-12.8.1-cuda_nvrtc",
+      "version": "12.8.93",
+      "name": "cuda_nvrtc-windows-x86_64-12.8.93-archive.zip",
+      "url": "https://developer.download.nvidia.com/compute/cuda/redist/cuda_nvrtc/windows-x86_64/cuda_nvrtc-windows-x86_64-12.8.93-archive.zip",
+      "size": 305588898,
+      "sha256": "a63302a077f0248a743a1a7caa7dbd80d0fac56c6cfa9c41fa05fac9b7e5eda5",
+      "target": "../tools/cuda/12.8.1",
+      "stripRoot": true
+    },
+    {
+      "id": "cuda-12.8.1-cuda_nvprune",
+      "version": "12.8.90",
+      "name": "cuda_nvprune-windows-x86_64-12.8.90-archive.zip",
+      "url": "https://developer.download.nvidia.com/compute/cuda/redist/cuda_nvprune/windows-x86_64/cuda_nvprune-windows-x86_64-12.8.90-archive.zip",
+      "size": 139715,
+      "sha256": "90f9f7137a94e41eb5dd005f05298e556f644afa10ba2e59d6421b18af9c116d",
+      "target": "../tools/cuda/12.8.1",
+      "stripRoot": true
+    },
+    {
+      "id": "cuda-12.8.1-cuda_nvtx",
+      "version": "12.8.90",
+      "name": "cuda_nvtx-windows-x86_64-12.8.90-archive.zip",
+      "url": "https://developer.download.nvidia.com/compute/cuda/redist/cuda_nvtx/windows-x86_64/cuda_nvtx-windows-x86_64-12.8.90-archive.zip",
+      "size": 65837,
+      "sha256": "38dbd5941537fcb359137f26fe31b4e3528c504cc2a55fa10a9baaf0ff006187",
+      "target": "../tools/cuda/12.8.1",
+      "stripRoot": true
+    },
+    {
+      "id": "cuda-12.8.1-cuda_profiler_api",
+      "version": "12.8.90",
+      "name": "cuda_profiler_api-windows-x86_64-12.8.90-archive.zip",
+      "url": "https://developer.download.nvidia.com/compute/cuda/redist/cuda_profiler_api/windows-x86_64/cuda_profiler_api-windows-x86_64-12.8.90-archive.zip",
+      "size": 20222,
+      "sha256": "0a9d628d2582bd58c78ba92827cd9613d62790924cde1178719f677fc03b6ee2",
+      "target": "../tools/cuda/12.8.1",
+      "stripRoot": true
+    },
+    {
+      "id": "cuda-12.8.1-cuda_cupti",
+      "version": "12.8.90",
+      "name": "cuda_cupti-windows-x86_64-12.8.90-archive.zip",
+      "url": "https://developer.download.nvidia.com/compute/cuda/redist/cuda_cupti/windows-x86_64/cuda_cupti-windows-x86_64-12.8.90-archive.zip",
+      "size": 12661877,
+      "sha256": "8a09eab5412addc6e132a55bac41ebad0141de3b5b6f6eca3028eb9e49a8cdb6",
+      "target": "../tools/cuda/12.8.1",
+      "stripRoot": true
+    },
+    {
+      "id": "cuda-12.8.1-libcublas",
+      "version": "12.8.4.1",
+      "name": "libcublas-windows-x86_64-12.8.4.1-archive.zip",
+      "url": "https://developer.download.nvidia.com/compute/cuda/redist/libcublas/windows-x86_64/libcublas-windows-x86_64-12.8.4.1-archive.zip",
+      "size": 563660944,
+      "sha256": "57a470112cec7e112c95253dde8b3c7184d795dbd92b0bde77a4cb7f8c94c8aa",
+      "target": "../tools/cuda/12.8.1",
+      "stripRoot": true
+    },
+    {
+      "id": "cuda-12.8.1-libnvjitlink",
+      "version": "12.8.93",
+      "name": "libnvjitlink-windows-x86_64-12.8.93-archive.zip",
+      "url": "https://developer.download.nvidia.com/compute/cuda/redist/libnvjitlink/windows-x86_64/libnvjitlink-windows-x86_64-12.8.93-archive.zip",
+      "size": 257345522,
+      "sha256": "5680b0a42ddf20f11705ca9c365d002f032ab876d3fe44382eeba633b558ccc0",
+      "target": "../tools/cuda/12.8.1",
+      "stripRoot": true
+    }
+  ],
+  "toolVersions": {
+    "sculta": "0.4.7",
+    "powershell": "7.6.6",
+    "python": "3.11.9",
+    "rust": "1.100.1",
+    "cuda": [
+      "13.5.1",
+      "12.8.1"
+    ],
+    "visualStudio": "2022 17.14.45 (C++ workloads)"
+  },
+  "engineScope": {
+    "strata": {
+      "version": "0.1.84",
+      "clientRelease": "v0.2.34",
+      "repo": "Niko1221/Strata",
+      "archive": "strata-engine-0.1.84-windows-x86_64-cuda-cuda13.tar.gz",
+      "sha256": "17ad9e29bb3670d3708f717fd2371aa0da441836ab61e0a35051c57bda917740",
+      "controlArchive": "strata-control-0.1.84-windows-x86_64.zip",
+      "controlSHA256": "f3e80c9286b5d9af1a75a136d7ce0e29d2d913447e06875acd6c6c782b18e826"
+    },
+    "llama.cpp": {
+      "version": "b13504",
+      "repo": "ggml-org/llama.cpp",
+      "clientRelease": "b13504",
+      "archive": "llama-b13504-bin-win-cpu-x64.zip",
+      "sha256": "f8647c89d4667cfcde779ac2b748cf200972604cb6e3ecda672c04af958f2226",
+      "backends": [
+        "cpu",
+        "cuda13",
+        "vulkan"
+      ],
+      "cudaVersion": "13.5"
+    },
+    "ollama": {
+      "version": "0.40.24",
+      "repo": "ollama/ollama",
+      "kind": "native"
+    },
+    "koboldcpp": {
+      "version": "1.126.2",
+      "repo": "LostRuins/koboldcpp",
+      "kind": "native"
+    },
+    "radiance": {
+      "version": "2026.12.18-r2",
+      "repo": "adamczhang/Brilliance",
+      "upstream": "https://codeberg.org/StillDeadcode/radiance",
+      "kind": "native",
+      "format": "rad"
+    },
+    "basalt": {
+      "version": "0.8.0",
+      "repo": "jesdga95/basalt",
+      "kind": "native"
+    },
+    "powerinfer": {
+      "version": "8bd56d69906c9d2dba4d3bf6899763401e01a9a4",
+      "repo": "Tiiny-AI/PowerInfer",
+      "kind": "cli-only",
+      "cli": "powerinfer/server.exe",
+      "sourceArchive": "sources/PowerInfer-official-source.zip",
+      "notice": "已内置 Windows AVX2 CPU CLI 与源码。原生服务使用 /completion，OpenAI 转换服务尚未适配，模型页面仍需连接兼容服务。"
+    },
+    "zwaan": {
+      "version": "0.1.0-alpha.2",
+      "repo": "zwaan-labs/zwaan-inference",
+      "kind": "source-only",
+      "sourceArchive": "sources/zwaan-inference-source.zip",
+      "notice": "已内置上游源码。官方预编译引擎目前仅支持 Linux x86_64；此包没有可直接运行的 Windows Zwaan 引擎。"
+    },
+    "ktransformers": {
+      "version": "0.7.2",
+      "repo": "kvcache-ai/ktransformers",
+      "kind": "source-only",
+      "sourceArchive": "sources/ktransformers-source.zip",
+      "notice": "已内置源码。当前上游发布包没有可验证的 Windows 本机运行环境；此包仍通过已部署的本机服务连接。"
+    }
+  }
+}

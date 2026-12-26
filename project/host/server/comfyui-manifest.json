@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "version": "v0.49.0",
+  "repository": "Comfy-Org/ComfyUI",
+  "assets": {
+    "nvidia": {
+      "name": "ComfyUI_windows_portable_nvidia.7z",
+      "url": "https://github.com/Comfy-Org/ComfyUI/releases/download/v0.49.0/ComfyUI_windows_portable_nvidia.7z",
+      "sha256": "e9b0c0ca2cb171082f814489e106e377aaa20034aa3a9acb3ffd32667e95405d",
+      "size": 2061674932
+    },
+    "nvidia-cu126": {
+      "name": "ComfyUI_windows_portable_nvidia_cu126.7z",
+      "url": "https://github.com/Comfy-Org/ComfyUI/releases/download/v0.49.0/ComfyUI_windows_portable_nvidia_cu126.7z",
+      "sha256": "5ee30187506bd2414dc83d8cc5d48002aa91b93d04f2bba8a2a40df2339ffc9c",
+      "size": 1953377203
+    },
+    "amd": {
+      "name": "ComfyUI_windows_portable_amd.7z",
+      "url": "https://github.com/Comfy-Org/ComfyUI/releases/download/v0.49.0/ComfyUI_windows_portable_amd.7z",
+      "sha256": "3bc31e33469ad9872cda1b7bd1be7ee05f462135dc1014ca5217dcad5f8e4cef",
+      "size": 1678968836
+    },
+    "intel": {
+      "name": "ComfyUI_windows_portable_intel.7z",
+      "url": "https://github.com/Comfy-Org/ComfyUI/releases/download/v0.49.0/ComfyUI_windows_portable_intel.7z",
+      "sha256": "93844b395fbb93b2c13473634c15ebcffcbc29302cc4fb217543922c355ff68c",
+      "size": 1493782742
+    }
+  },
+  "extractor": {
+    "name": "7zr.exe",
+    "url": "https://www.7-zip.org/a/7zr.exe",
+    "sha256": "256feca8e274e5da655e2a284fabafd9f554365eb164862089dacd4e8276d282",
+    "size": 602624
+  }
+}
